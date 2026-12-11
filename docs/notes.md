@@ -66,6 +66,19 @@ else uses Argon.
   (`cfg.width`, 180–320): a change sets every window's width; unset, windows keep their own. An empty sidebar list
   (Top bar preset) falls back to the default until stage 3. ⌃1–9 stay the real space shortcuts on the page.
   Tested only in a browser with a stubbed backend (scratch copy); C++, GN and the real chrome:// page are untested.
+- Scheduled builds (2026-11-26 to 12-04) built Helium 0.22.5.1 and 0.22.6.1 with Argon main on their own (draft
+  releases `argon-0.22.5.1`, `argon-0.22.6.1`, untried). From 0.22.7.1 (2026-12-05) every scheduled run failed in
+  `assemble` (issues #7–#16): Helium moved its macOS patches into helium-chromium's series, ships new files as a
+  plain-file overlay (`helium-chromium/chromium/`, copied in before patching) and changed `do-build/action.yml`.
+  Fixed 2026-12-10 in `ci/assemble.sh` and `ci/helium-macos.patch` (old and new layouts both work; 0.22.2.1's tree is
+  unchanged, so it still resumes); Argon's restored Helium patches lose the sections that create overlay files.
+  Replay (pristine files from the GitHub mirror; googlesource answers 429 to bulk fetches): on 0.22.7.1 (Chromium
+  158.0.8127.107) every Argon patch applies; on 0.23.1.1 (Chromium 159.0.8154.58) five need porting: `sidebar-focus`,
+  `colors`, `spaces`, `helium-noise-page-info`, `remove-google-promotional-resources`. The schedule takes the latest
+  release, so it will try 0.23.1.1 and fail at the patch step until they're ported.
+- Customize stage 3 designed by Fable (2026-12-10), waiting on the user's decisions. Proposed order, one build each:
+  space colors (six hues, Tinted per space), switcher styles and Allo roundness, remaining modules, side Left/Right,
+  behavior and Ticks, Top bar. Archive 12 h/24 h/7 d/never is already wired (`Settings::Load().archive_after`).
 - Still to do alongside: go through what the user sees in the installed build and fix it. Proposed, not yet
   decided: the handoff's exact dark tokens in `argon_palette.cc` (`Argon Customize.dc.html`, `tone()`).
 

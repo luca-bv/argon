@@ -11,6 +11,8 @@
 set -u
 tree=$1 src=$2 work=$3
 rm -rf "$work"; mkdir -p "$work"; cp -R "$src/." "$work/"
+# Helium 0.22.7.1+: its new files are plain files, copied into the tree before patching (patches.py).
+[ -d "$tree/helium-chromium/chromium" ] && cp -R "$tree/helium-chromium/chromium/." "$work/"
 ok=0 bad=0
 for set in "$tree/helium-chromium/patches" "$tree/patches"; do
   while read -r p; do
