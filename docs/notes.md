@@ -98,6 +98,16 @@ else uses Argon.
   collapse toggle (button and shortcut) switches Customize's Behavior globally, like Arc's ⌘S; in Auto-hide the edge
   pill shows, nudged 24 px inward as in the handoff. Decided without asking (handoff): a manually collapsed Pinned
   sidebar keeps today's look (no 40 px drop); Off ships in a build after Auto-hide.
+- Customize stage 3, patch 5 (Auto-hide and Ticks) written (2026-12-11), not built: new
+  `argon/ui/sidebar-behavior.patch`. In Auto-hide the strip rests at 18 px with ticks (the space's kept, then loose
+  tabs) and floats out on hover as the card (inset 8, radius 14, the handoff's card tone, upstream's shadow on it);
+  the page card starts 40 px down; ⇧⌘L and the collapse action switch Behavior for every window (`cfg.behavior`);
+  the edge pill floats 24 px in, in its own popup widget. The sidebar's 12 px margins moved inside
+  `ArgonSidebarView::Layout`. Shortcuts: Off reads as Pinned; upstream's hover timing and shadow elevation; no
+  expand-on-hover lock while a context menu is open (check in testing whether the card slides away under it).
+  Fable reviewed it (no compile/GN blockers) and its runtime fixes are in. Kept as upstream: on the left the strip
+  (and the floated card) starts below the traffic lights, not 8 px from the top as in the handoff, so the native
+  buttons never sit on the card; ticks overflow with very many tabs.
 - Customize stage 3, patch 4 (sidebar Left/Right) written (2026-12-11) from a Fable design, not built: new
   `argon/ui/sidebar-side.patch`. With Right the tabbed layout runs as if the strip were on the left (the delegate
   swaps the caption-button exclusions) and mirrors BrowserView's direct children; the card's top inset clears the

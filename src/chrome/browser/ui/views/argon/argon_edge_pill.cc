@@ -85,7 +85,7 @@ gfx::Size ArgonEdgePill::CalculatePreferredSize(
 
 // kButton, or less where the sidebar is narrower (collapsed).
 int ArgonEdgePill::ButtonSize() const {
-  if (!parent() || parent()->width() == 0) {
+  if (floating_ || !parent() || parent()->width() == 0) {
     return kButton;
   }
   return std::clamp(parent()->width() - 2 * kPadding, 16, kButton);

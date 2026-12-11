@@ -97,6 +97,12 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry);
 void RegisterProfilePrefs(PrefRegistrySimple* registry);
 
 enum class Density { kCompact, kRegular, kRoomy };
+// Where the sidebar is when not in use (Customize's Behavior). Auto-hide rests
+// as a thin strip of ticks and floats out over the page on hover.
+// shortcut: "Off" reads as Pinned until it lands (the edge pill as the only
+// switcher), in the build after Auto-hide.
+enum class Behavior { kPinned, kAutoHide };
+
 // How the space switcher draws each space.
 enum class Switcher { kIcons, kDots, kNames };
 
@@ -115,6 +121,7 @@ struct Settings {
   // The sidebar on the window's right edge (Customize's Side: Right), the
   // edge pill on its outer edge.
   bool right = false;
+  Behavior behavior = Behavior::kPinned;
   Density density = Density::kRegular;
   TabIcon icon = TabIcon::kTile;
   // false: loose tabs never show ×.
@@ -139,6 +146,16 @@ int PageGap();
 int PageRadius();
 // Settings::Load().right, for the frame's layout and the sidebar's resize edge.
 bool SidebarOnRight();
+// Settings::Load().behavior, for the vertical tab strip.
+Behavior SidebarBehavior();
+// The vertical tab strip's width while collapsed: upstream's icon strip
+// (tabs::kVerticalTabStripCollapsedWidth) when pinned, the ticks' gutter in
+// Auto-hide.
+int CollapsedWidth();
+// The sidebar's collapse toggle (button, ⇧⌘L, View menu): switches Behavior
+// for every window, Pinned ↔ Auto-hide, as Arc's ⌘S. Returns whether the
+// sidebar now hides.
+bool ToggleSidebarBehavior();
 
 // Puts the profile's tone into a window's color key
 // (ThemeService::GetColorProviderKey, argon/ui/colors.patch).

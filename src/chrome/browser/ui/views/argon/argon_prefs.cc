@@ -15,6 +15,7 @@
 #include "chrome/browser/browser_process.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
+#include "components/prefs/scoped_user_pref_update.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_mixer.h"
@@ -152,6 +153,9 @@ Settings Settings::Load() {
   }
   // Unknown values keep the default.
   settings.right = Str(*cfg, "side") == "Right";
+  if (Str(*cfg, "behavior") == "Auto-hide") {
+    settings.behavior = Behavior::kAutoHide;
+  }
   const std::string_view density = Str(*cfg, "density");
   if (density == "Compact") {
     settings.density = Density::kCompact;
@@ -202,6 +206,28 @@ int PageRadius() {
 
 bool SidebarOnRight() {
   return Settings::Load().right;
+}
+
+Behavior SidebarBehavior() {
+  return Settings::Load().behavior;
+}
+
+int CollapsedWidth() {
+  // Pinned: tabs::kVerticalTabStripCollapsedWidth, which this leaf can't
+  // include.
+  return SidebarBehavior() == Behavior::kAutoHide ? 18 : 56;
+}
+
+bool ToggleSidebarBehavior() {
+  PrefService* local_state =
+      g_browser_process ? g_browser_process->local_state() : nullptr;
+  if (!local_state) {
+    return false;
+  }
+  const bool hide = SidebarBehavior() == Behavior::kPinned;
+  ScopedDictPrefUpdate update(local_state, kCustomizePref);
+  update->EnsureDict("cfg")->Set("behavior", hide ? "Auto-hide" : "Pinned");
+  return hide;
 }
 
 void ApplyTone(const PrefService& profile_prefs, ui::ColorProviderKey& key) {

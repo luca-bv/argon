@@ -1,0 +1,310 @@
+--- a/chrome/browser/ui/BUILD.gn
++++ b/chrome/browser/ui/BUILD.gn
+@@ -366,6 +366,7 @@
+       "//chrome/browser/ui/toolbar/cast",
+       "//chrome/browser/ui/toolbar/chrome_labs",
+       "//chrome/browser/ui/user_education",
++      "//chrome/browser/ui/views/argon:prefs",
+       "//chrome/browser/ui/views/commerce",
+       "//chrome/browser/ui/views/contextual_tasks",
+       "//chrome/browser/ui/views/download",
+--- a/chrome/browser/ui/browser_actions.cc
++++ b/chrome/browser/ui/browser_actions.cc
+@@ -168,6 +168,7 @@
+ #include "chrome/browser/ui/ui_features.h"
+ #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
+ #include "chrome/browser/ui/views/app_menu/app_menu_action_item.h"
++#include "chrome/browser/ui/views/argon/argon_prefs.h"
+ #include "chrome/browser/ui/views/commerce/discounts_page_action_view_controller.h"
+ #include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_ephemeral_button_controller.h"
+ #include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_ephemeral_button_utils.h"
+@@ -1348,9 +1349,9 @@
+                   // The controller is only instantiated for normal browsers.
+                   return;
+                 }
+-                bool collapse = controller->GetCollapseState() ==
+-                                tabs::VerticalTabStripCollapseState::kExpanded;
+-                controller->RequestCollapse(collapse);
++                // Argon: switches Behavior (Pinned / Auto-hide) for every
++                // window, as Arc's ⌘S; each sidebar collapses to match.
++                const bool collapse = argon::ToggleSidebarBehavior();
+                 if (context.GetProperty(chrome::kActionInvocationSourceKey) ==
+                     chrome::ActionInvocationSource::kKeyboardShortcut) {
+                   base::RecordAction(base::UserMetricsAction(
+--- a/chrome/browser/ui/browser_commands.cc
++++ b/chrome/browser/ui/browser_commands.cc
+@@ -130,6 +130,7 @@
+ #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
+ #include "chrome/browser/ui/ui_features.h"
+ #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
++#include "chrome/browser/ui/views/argon/argon_prefs.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/waap/window_creation.h"
+ #include "chrome/browser/ui/web_applications/app_browser_controller.h"
+@@ -2656,9 +2657,7 @@
+   if (!controller) {
+     return;
+   }
+-  bool collapse = controller->GetCollapseState() ==
+-                  tabs::VerticalTabStripCollapseState::kExpanded;
+-  controller->RequestCollapse(collapse);
++  argon::ToggleSidebarBehavior();  // Argon: as kActionToggleCollapseVertical.
+ }
+ 
+ bool CanCloseFind(BrowserWindowInterface* browser) {
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -234,6 +234,8 @@
+   // Argon: its sidebar is on the right. Everything is laid out as if it were
+   // on the left, then mirrored.
+   bool argon_right = false;
++  // Argon: Auto-hide, where the strip floats out over the page on hover.
++  bool argon_auto_hide = false;
+   HorizontalLayout horizontal_layout;
+   OrganizerPanelAnimation organizer_panel_animation;
+   VerticalTabStripAnimation vertical_tab_strip_animation;
+@@ -918,8 +920,14 @@
+             horizontal_layout.vertical_tab_strip_width;
+       }
+ 
++      // Argon: in Auto-hide the strip floats out to the sidebar's own width,
++      // plus the card's 8px from the window's edge.
+       const int vertical_tab_strip_hover_width =
+-          std::max(0, tabs::kVerticalTabStripDefaultUncollapsedWidth -
++          std::max(0, (layout_data_->argon_auto_hide
++                           ? views().vertical_tab_strip_region_view
++                                     ->uncollapsed_width() +
++                                 8
++                           : tabs::kVerticalTabStripDefaultUncollapsedWidth) -
+                           horizontal_layout.vertical_tab_strip_width) *
+           vertical_tab_strip_animation.expand_on_hover_width;
+ 
+@@ -987,7 +995,7 @@
+         clip_content_for_animation =
+             vertical_tab_strip_animation.is_expanding_or_collapsing();
+         unclipped_contents_region.Inset(
+-            gfx::Insets::TLBR(0, tabs::kVerticalTabStripCollapsedWidth, 0, 0));
++            gfx::Insets::TLBR(0, argon::CollapsedWidth(), 0, 0));
+       } else {
+         unclipped_contents_region.Inset(gfx::Insets::TLBR(
+             0, horizontal_layout.vertical_tab_strip_width, 0, 0));
+@@ -1019,11 +1027,14 @@
+     const int gap = argon::PageGap();
+     // On the right, the traffic lights (now the trailing exclusion) stay
+     // top-left over the frame, and the card starts below them: 40px in the
+-    // handoff (`Argon Customize.dc.html`, leftFree).
++    // handoff (`Argon Customize.dc.html`, leftFree). So in Auto-hide, where
++    // only the ticks' gutter is beside them.
+     const int top =
+-        layout_data_->argon_right
++        layout_data_->argon_right || layout_data_->argon_auto_hide
+             ? std::max({gap, 40,
+-                        base::ClampCeil(params.trailing_exclusion
++                        base::ClampCeil((layout_data_->argon_right
++                                             ? params.trailing_exclusion
++                                             : params.leading_exclusion)
+                                             .ContentWithPadding()
+                                             .height())})
+             : gap;
+@@ -1633,6 +1644,9 @@
+   layout_data_->argon_right =
+       layout_data_->tab_strip_type == TabStripType::kVertical &&
+       argon::SidebarOnRight();
++  layout_data_->argon_auto_hide =
++      layout_data_->tab_strip_type == TabStripType::kVertical &&
++      argon::SidebarBehavior() == argon::Behavior::kAutoHide;
+   layout_data_->organizer_panel_animation = CalculateOrganizerPanelAnimation();
+   layout_data_->horizontal_layout =
+       CalculateHorizontalLayout(layout_data_->revised_params);
+@@ -1712,6 +1726,13 @@
+       vertical_tabs_background->SetPrimaryColor(vertical_tabs_background_color);
+     } else {
+       vertical_tabs_background->SetPrimaryColor(frame_color);
++    }
++    // Argon: in Auto-hide the strip draws nothing of its own: at rest the
++    // frame shows through the gutter, floated out the sidebar is the card.
++    if (layout_data_->argon_auto_hide) {
++      auto clear = frame_color;
++      clear.opacity = 0.0f;
++      vertical_tabs_background->SetPrimaryColor(clear);
+     }
+ 
+     // Ensure that corners of the window remain rounded.
+@@ -1761,12 +1782,22 @@
+       std::swap(vertical_tabs_corners[CornerOrientation::kBottomLeading],
+                 vertical_tabs_corners[CornerOrientation::kBottomTrailing]);
+     }
++    // Argon: in Auto-hide no corner paints into the gutter (the toolbar-colored
++    // wedge beside the traffic lights).
++    if (layout_data_->argon_auto_hide) {
++      vertical_tabs_corners = CustomCornersBackground::Corners();
++    }
+     vertical_tabs_background->SetCorners(vertical_tabs_corners);
+ 
+     // Apply shadow for expand-on-hover.
+     auto* const shadow_frame =
+         views().vertical_tab_strip_region_view->shadow_frame();
+-    if (vertical_tabs_bottom_corner_amount > 0.0) {
++    if (layout_data_->argon_auto_hide) {
++      // Argon: the card's, fading in as it floats out.
++      shadow_frame->SetShadowCornerRadius(14);
++      shadow_frame->SetShadowOpacity(animation.expand_on_hover_width);
++      shadow_frame->SetShadowVisible(animation.expand_on_hover_width > 0.0);
++    } else if (vertical_tabs_bottom_corner_amount > 0.0) {
+       shadow_frame->SetShadowCornerRadius(vertical_tabs_bottom_corner_size);
+       shadow_frame->SetShadowOpacity(vertical_tabs_bottom_corner_amount);
+       shadow_frame->SetShadowVisible(true);
+@@ -1781,9 +1812,12 @@
+         // replaced with shadow. Note that the glass alpha will affect the
+         // entire paint operation, so no need to re-multiply it in here.
+         .opacity =
+-            static_cast<float>(1.0f - kVerticalTabStripOutlineFadeOnHover *
+-                                          vertical_tabs_bottom_corner_amount) *
+-            frame_color.opacity,
++            layout_data_->argon_auto_hide  // Argon: the card draws its own.
++                ? 0.0f
++                : static_cast<float>(1.0f -
++                                     kVerticalTabStripOutlineFadeOnHover *
++                                         vertical_tabs_bottom_corner_amount) *
++                      frame_color.opacity,
+     };
+     // Vertical tab strip always draws trailing edge.
+     vertical_tabs_outline.trailing = true;
+--- a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
++++ b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
+@@ -92,6 +92,13 @@
+ constexpr int kKeyboardResizeWidth = 50;
+ constexpr int kSnapDistance = 15;
+ 
++// Argon: in Auto-hide the sidebar floats out over the page on hover, so it
++// expands on hover whatever upstream's pref says.
++bool ArgonExpandsOnHover(const tabs::VerticalTabStripStateController* state) {
++  return argon::SidebarBehavior() == argon::Behavior::kAutoHide ||
++         state->IsExpandOnHoverEnabled();
++}
++
+ // Shadow is used in expand-on-hover mode. Shadow radius and opacity are dynamic
+ // and set by the layout.
+ constexpr int kExpandOnHoverShadowElevation = 4;
+@@ -201,8 +208,6 @@
+       views::kFlexBehaviorKey,
+       views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToZero,
+                                views::MaximumFlexSizeRule::kUnbounded));
+-  argon_sidebar->SetProperty(views::kMarginsKey,
+-                             gfx::Insets::VH(0, region_horizontal_padding));
+ 
+   gemini_button_ =
+       content_area_view_->AddChildView(std::make_unique<views::View>());
+@@ -328,7 +333,8 @@
+     return false;
+   }
+ 
+-  if (IsHitInView(top_button_container_, point)) {
++  if (top_button_container_->GetVisible() &&  // Argon: hidden in Auto-hide.
++      IsHitInView(top_button_container_, point)) {
+     gfx::Point point_in_child = point;
+     views::View::ConvertPointToTarget(this, top_button_container_,
+                                       &point_in_child);
+@@ -475,11 +481,29 @@
+           std::max(tab_strip_size.height(), organizer_panel_size.height()) +
+           vertical_padding));
+   gfx::Rect available(layout.host_size);
++
++  // Argon: in Auto-hide the strip at rest is the ticks' gutter, and floated
++  // out it is the handoff's card, 8px in from the window's top, bottom and
++  // edge (the strip is wider by that edge, browser_view_tabbed_layout_impl).
++  const bool argon_auto_hide =
++      argon::SidebarBehavior() == argon::Behavior::kAutoHide;
++  if (argon_auto_hide) {
++    const int inset = std::clamp(
++        layout.host_size.width() - argon::CollapsedWidth(), 0, 8);
++    const int edge = argon::SidebarOnRight() ? 0 : inset;
++    available.Inset(
++        gfx::Insets::TLBR(inset, edge, inset, inset - edge));
++    layout.child_layouts.push_back({.child_view = top_button_container_.get(),
++                                    .visible = false,
++                                    .bounds = gfx::Rect()});
++  }
+ 
+   // There's a bit of padding at the bottom of the tabstrip.
+-  available.Inset(gfx::Insets::TLBR(0, 0, vertical_padding, 0));
++  available.Inset(
++      gfx::Insets::TLBR(0, 0, argon_auto_hide ? 0 : vertical_padding, 0));
+ 
+   // Lay out the top button container.
++  if (!argon_auto_hide) {
+   layout.child_layouts.push_back(
+       {.child_view = top_button_container_.get(),
+        .visible = true,
+@@ -490,6 +514,7 @@
+                : std::max(0, available.width() - 2 * horizontal_padding),
+            button_size.height())});
+   available.Inset(gfx::Insets::TLBR(button_size.height(), 0, 0, 0));
++  }
+ 
+   // Just so that there's never a zero-size tabstrip.
+   available.set_height(std::max(1, available.height()));
+@@ -529,7 +554,12 @@
+       gfx::Rect(argon::SidebarOnRight() ? 0 : width() - resize_area_width_, 0,
+                 resize_area_width_, bounds().height()));
+   resize_area_->SetVisible(ShouldShowResizeArea());
+-  shadow_frame_->SetBoundsRect(GetLocalBounds());
++  // Argon: in Auto-hide the shadow is the floated card's (the content area).
++  const bool argon_auto_hide =
++      argon::SidebarBehavior() == argon::Behavior::kAutoHide;
++  top_button_separator_->SetVisible(!argon_auto_hide);
++  shadow_frame_->SetBoundsRect(argon_auto_hide ? content_area_view_->bounds()
++                                               : GetLocalBounds());
+ 
+   // Ensure that we update the drop arrow position so that it does not render in
+   // the collapsed state when expand on hover is active.
+@@ -556,7 +586,7 @@
+ gfx::Size VerticalTabStripRegionView::GetMinimumSize() const {
+   auto min_size = BaseTabStripRegionView::GetMinimumSize();
+   min_size.set_width((state_controller_->IsCollapsed() || IsAnimatingSize())
+-                         ? tabs::kVerticalTabStripCollapsedWidth
++                         ? argon::CollapsedWidth()
+                          : tabs::kVerticalTabStripUncollapsedMinWidth);
+   return min_size;
+ }
+@@ -570,11 +600,11 @@
+       controller->GetCurrentMotion(TabStripAnimations::kVerticalTabStrip);
+   const int expand_amount =
+       std::max(0, target_collapse_state_.uncollapsed_width -
+-                      tabs::kVerticalTabStripCollapsedWidth);
++                      argon::CollapsedWidth());
+   const double expand_percent =
+       *controller->GetCurrentValue(TabStripAnimations::kVerticalTabStrip,
+                                    TabStripAnimations::kTabStripWidth);
+-  size.set_width(tabs::kVerticalTabStripCollapsedWidth +
++  size.set_width(argon::CollapsedWidth() +
+                  (motion == TabStripAnimations::kExpand
+                       ? std::floor<double>
+                       : std::ceil<double>)(expand_amount * expand_percent));
+@@ -1014,7 +1044,7 @@
+   }
+   const bool collapsed = state_controller_->GetCollapseState() !=
+                          tabs::VerticalTabStripCollapseState::kExpanded;
+-  return !collapsed || !state_controller_->IsExpandOnHoverEnabled() ||
++  return !collapsed || !ArgonExpandsOnHover(state_controller_) ||
+          resize_area_->is_resizing();
+ }
+ 
+@@ -1090,7 +1120,7 @@
+ 
+   const bool should_expand =
+       !suppress_expand_on_hover_ &&
+-      state_controller_->IsExpandOnHoverEnabled() &&
++      ArgonExpandsOnHover(state_controller_) &&
+       (hovered.value_or(IsMouseHovered()) ||
+        (GetFocusManager() && Contains(GetFocusManager()->GetFocusedView())));
+ 
+@@ -1118,7 +1148,7 @@
+ 
+ void VerticalTabStripRegionView::OnMouseVelocityHeuristicInterval() {
+   const bool should_expand =
+-      state_controller_->IsExpandOnHoverEnabled() &&
++      ArgonExpandsOnHover(state_controller_) &&
+       (IsMouseHovered() ||
+        (GetFocusManager() && Contains(GetFocusManager()->GetFocusedView())));
+ 

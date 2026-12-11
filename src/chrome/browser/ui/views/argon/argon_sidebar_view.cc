@@ -17,6 +17,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "base/task/sequenced_task_runner.h"
+#include "cc/paint/paint_flags.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
@@ -62,8 +63,10 @@
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_provider.h"
+#include "ui/gfx/canvas.h"
 #include "ui/gfx/font.h"
 #include "ui/gfx/font_list.h"
+#include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/text_constants.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/background.h"
@@ -98,6 +101,21 @@ constexpr int kDotSize = 7;
 // The switcher's Dots style: the current space's dot, and each dot's button.
 constexpr int kCurrentSwitcherDot = 10;
 constexpr int kSwitcherDotWidth = 18;
+// The strip's own padding beside the sidebar
+// (LayoutConstant::kVerticalTabStripHorizontalPadding), while pinned.
+constexpr int kRegionPadding = 12;
+// Auto-hide, from the handoff: the floated card's corners and padding, the
+// ticks (2px lines 9px wide, 16px for the active tab, 7px apart, 8px more
+// before loose tabs), and the edge pill 24px in from the window's edge.
+constexpr int kCardRadius = 14;
+constexpr int kCardPaddingTop = 14;
+constexpr int kCardPaddingSide = 10;
+constexpr int kTickHeight = 2;
+constexpr int kTickWidth = 9;
+constexpr int kActiveTickWidth = 16;
+constexpr int kTickGap = 7;
+constexpr int kLooseTickGap = 8;
+constexpr int kPillNudge = 24;
 constexpr int kCloseSize = 24;
 constexpr int kCloseIconSize = 10;
 constexpr int kTimerTextSize = 11;
@@ -317,6 +335,22 @@ std::unique_ptr<views::BoxLayoutView> MakeList() {
   return list;
 }
 
+// The floating edge pill's root view: resizes its widget as the pill grows.
+class PillHost : public views::View {
+ public:
+  explicit PillHost(base::RepeatingClosure on_resize)
+      : on_resize_(std::move(on_resize)) {
+    SetUseDefaultFillLayout(true);
+  }
+
+  void ChildPreferredSizeChanged(views::View* child) override {
+    on_resize_.Run();
+  }
+
+ private:
+  base::RepeatingClosure on_resize_;
+};
+
 // The sidebar's list: at least as tall as the sidebar, so spacers have room
 // to push what follows to the bottom.
 class Contents : public views::BoxLayoutView {
@@ -443,7 +477,12 @@ bool ArgonSidebarView::AcceleratorPressed(const ui::Accelerator& accelerator) {
 
 void ArgonSidebarView::OnSettingsChanged() {
   const std::optional<int> old_width = settings_.width;
+  const argon::Behavior old_behavior = settings_.behavior;
   settings_ = argon::Settings::Load();
+  if (settings_.behavior != old_behavior) {
+    ApplyBehavior();
+    OnBoundsChanged(bounds());  // Whether it's compact depends on Behavior.
+  }
   // Only on a change, so a window's own width (restored, or dragged) stays
   // until Customize sets one.
   if (settings_.width && settings_.width != old_width) {
@@ -474,17 +513,155 @@ void ArgonSidebarView::OnThemeChanged() {
 // collapsed, where the pill sits over the rows' padding, or with the pill off),
 // and the pill vertically centered on the edge.
 void ArgonSidebarView::Layout(PassKey) {
-  const int gutter =
-      compact_ || !settings_.edge_pill ? 0 : ArgonEdgePill::kRestWidth + 4;
+  scroll_->SetVisible(!ShowsTicks());
+  const bool pinned = settings_.behavior == argon::Behavior::kPinned;
+  gfx::Rect area = GetContentsBounds();
+  if (IsCard()) {
+    area.Inset(gfx::Insets::TLBR(kCardPaddingTop, kCardPaddingSide,
+                                 kCardPaddingTop, kCardPaddingSide));
+  } else if (pinned) {
+    area.Inset(gfx::Insets::VH(0, kRegionPadding));
+  }
+  const int gutter = compact_ || !settings_.edge_pill || !pinned
+                         ? 0
+                         : ArgonEdgePill::kRestWidth + 4;
   // The pill and its gutter are on the window's edge: the left, or the right
   // with the sidebar on the right.
   const bool right = settings_.right;
-  scroll_->SetBounds(right ? 0 : gutter, 0, std::max(0, width() - gutter),
-                     height());
+  scroll_->SetBounds(right ? area.x() : area.x() + gutter, area.y(),
+                     std::max(0, area.width() - gutter), area.height());
+  static_cast<Contents*>(contents_.get())->SetMinHeight(area.height());
   const gfx::Size pill = pill_->GetPreferredSize();
-  const int pill_width = std::min(pill.width(), width());
-  pill_->SetBounds(right ? width() - pill_width : 0,
+  const int pill_width = std::min(pill.width(), area.width());
+  pill_->SetBounds(right ? area.right() - pill_width : area.x(),
                    (height() - pill.height()) / 2, pill_width, pill.height());
+}
+
+bool ArgonSidebarView::ShowsTicks() const {
+  return settings_.behavior == argon::Behavior::kAutoHide && compact_;
+}
+
+bool ArgonSidebarView::IsCard() const {
+  return settings_.behavior == argon::Behavior::kAutoHide && !compact_;
+}
+
+void ArgonSidebarView::ApplyBehavior() {
+  auto* state = tabs::VerticalTabStripStateController::From(browser_.get());
+  const bool hide = settings_.behavior == argon::Behavior::kAutoHide;
+  // The collapse state, not IsCollapsed(), which flips only when the animation
+  // ends: a quick double toggle would otherwise stay collapsed.
+  if (state && (state->GetCollapseState() !=
+                tabs::VerticalTabStripCollapseState::kExpanded) != hide) {
+    state->RequestCollapse(hide);
+  }
+}
+
+void ArgonSidebarView::UpdateFloatingPill() {
+  views::Widget* const parent = GetWidget();
+  if (!parent || !ShowsTicks() || !settings_.edge_pill ||
+      !parent->IsVisible() || parent->IsMinimized() ||
+      parent->IsFullscreen()) {
+    if (pill_widget_) {
+      pill_widget_->Hide();
+    }
+    return;
+  }
+  if (!pill_widget_) {
+    views::Widget::InitParams params(
+        views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+        views::Widget::InitParams::TYPE_POPUP);
+    params.parent = parent->GetNativeView();
+    params.activatable = views::Widget::InitParams::Activatable::kNo;
+    params.opacity = views::Widget::InitParams::WindowOpacity::kTranslucent;
+    params.shadow_type = views::Widget::InitParams::ShadowType::kNone;
+    params.name = "ArgonFloatingEdgePill";
+    pill_widget_ = std::make_unique<views::Widget>(std::move(params));
+    auto host = std::make_unique<PillHost>(base::BindRepeating(
+        &ArgonSidebarView::UpdateFloatingPill, base::Unretained(this)));
+    floating_pill_ = host->AddChildView(
+        std::make_unique<ArgonEdgePill>(base::BindRepeating(
+            &ArgonSidebarView::SwitchToSpaceAt, base::Unretained(this))));
+    floating_pill_->set_floating(true);
+    pill_widget_->SetContentsView(std::move(host));
+    ScheduleRebuild();  // Its spaces.
+  }
+  const gfx::Size size = floating_pill_->GetPreferredSize();
+  parent->LayoutRootViewIfNecessary();  // A side change moves the strip.
+  const gfx::Rect strip = GetBoundsInScreen();
+  const int x = settings_.right ? strip.right() - kPillNudge - size.width()
+                                : strip.x() + kPillNudge;
+  pill_widget_->SetBounds(gfx::Rect(
+      gfx::Point(x, strip.CenterPoint().y() - size.height() / 2), size));
+  if (!pill_widget_->IsVisible()) {
+    pill_widget_->ShowInactive();
+  }
+}
+
+void ArgonSidebarView::OnPaint(gfx::Canvas* canvas) {
+  views::View::OnPaint(canvas);
+  if (!ShowsTicks() || ticks_.empty()) {
+    return;
+  }
+  int total = -kTickGap;
+  for (const Tick& tick : ticks_) {
+    total += kTickHeight + kTickGap + (tick.first_loose ? kLooseTickGap : 0);
+  }
+  float y = (height() - total) / 2.0f;
+  cc::PaintFlags flags;
+  flags.setAntiAlias(true);
+  for (const Tick& tick : ticks_) {
+    if (tick.first_loose) {
+      y += kLooseTickGap;
+    }
+    // The handoff's column: ticks flush to the window's edge side of it, in
+    // its edit tone (ink at 25%).
+    const int tick_width = tick.active ? kActiveTickWidth : kTickWidth;
+    const float column = (width() - kActiveTickWidth) / 2.0f;
+    flags.setColor(tick.active ? ticks_accent_
+                               : SkColorSetA(palette_.ink, 0x40));
+    canvas->DrawRoundRect(gfx::RectF(settings_.right
+                                         ? column + kActiveTickWidth - tick_width
+                                         : column,
+                                     y, tick_width, kTickHeight),
+                          kTickHeight / 2.0f, flags);
+    y += kTickHeight + kTickGap;
+  }
+}
+
+void ArgonSidebarView::AddedToWidget() {
+  widget_observation_.Reset();
+  widget_observation_.Observe(GetWidget());
+  // Windows open hidden in Auto-hide. Pinned leaves a window's own collapsed
+  // state (restored, or dragged to icons) alone.
+  // After the window is built: the strip's animations aren't set up yet.
+  if (!behavior_applied_) {
+    behavior_applied_ = true;
+    if (settings_.behavior == argon::Behavior::kAutoHide) {
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(&ArgonSidebarView::ApplyBehavior,
+                                    weak_factory_.GetWeakPtr()));
+    }
+  }
+}
+
+void ArgonSidebarView::RemovedFromWidget() {
+  widget_observation_.Reset();
+  floating_pill_ = nullptr;
+  pill_widget_.reset();
+}
+
+void ArgonSidebarView::OnWidgetBoundsChanged(views::Widget* widget,
+                                             const gfx::Rect& new_bounds) {
+  UpdateFloatingPill();
+}
+
+void ArgonSidebarView::OnWidgetVisibilityChanged(views::Widget* widget,
+                                                 bool visible) {
+  UpdateFloatingPill();
+}
+
+void ArgonSidebarView::OnWidgetDestroying(views::Widget* widget) {
+  RemovedFromWidget();
 }
 
 gfx::Size ArgonSidebarView::CalculatePreferredSize(
@@ -521,8 +698,12 @@ std::pair<std::u16string, SkColor> ArgonSidebarView::NameAndAccent(
 }
 
 void ArgonSidebarView::OnBoundsChanged(const gfx::Rect& previous_bounds) {
-  static_cast<Contents*>(contents_.get())->SetMinHeight(height());
-  const bool compact = width() < kCompactWidth;
+  // Pinned, the strip's padding is inside this view (see Layout).
+  const bool compact =
+      width() - (settings_.behavior == argon::Behavior::kPinned
+                     ? 2 * kRegionPadding
+                     : 0) <
+      kCompactWidth;
   if (compact != compact_) {
     compact_ = compact;
     ScheduleRebuild();
@@ -666,7 +847,26 @@ void ArgonSidebarView::Rebuild() {
     drew_since_divider = true;
   };
 
-  for (const ArgonModule module : settings_.side) {
+  // Auto-hide at rest draws ticks (OnPaint), no modules.
+  const bool ticks = ShowsTicks();
+  ticks_.clear();
+  if (ticks) {
+    std::vector<Tick> loose;
+    for (int i = 0; i < model_->count(); ++i) {
+      const RowKind kind = KindOf(i);
+      if (kind == RowKind::kGlobalPins || !InSpace(i)) {
+        continue;
+      }
+      (kind == RowKind::kLoose ? loose : ticks_)
+          .push_back({.active = i == model_->active_index()});
+    }
+    if (!ticks_.empty() && !loose.empty()) {
+      loose.front().first_loose = true;
+    }
+    ticks_.insert(ticks_.end(), loose.begin(), loose.end());
+  }
+  const std::vector<ArgonModule> no_modules;
+  for (const ArgonModule module : ticks ? no_modules : settings_.side) {
     switch (module) {
       case ArgonModule::kNavigation: {
         // ponytail: hidden while collapsed; the collapsed strip has no room.
@@ -792,12 +992,31 @@ void ArgonSidebarView::Rebuild() {
   for (const ArgonWindowSet::Space& space :
        ArgonWindowSet::Get()->List(browser_)) {
     const auto [name, accent] = NameAndAccent(space);
-    pill_spaces.push_back(
-        {name, accent, space.browser == browser_ && space.id == current});
+    const bool is_current = space.browser == browser_ && space.id == current;
+    pill_spaces.push_back({name, accent, is_current});
+    if (is_current) {
+      ticks_accent_ = accent;
+    }
+  }
+  // Floated out, the sidebar is the handoff's card on the frame's color.
+  if (IsCard()) {
+    SetBackground(
+        views::CreateRoundedRectBackground(palette_.card, kCardRadius));
+    SetBorder(views::CreateRoundedRectBorder(1, kCardRadius, palette_.line));
+  } else {
+    SetBackground(nullptr);
+    SetBorder(nullptr);
+  }
+  UpdateFloatingPill();
+  if (floating_pill_) {
+    floating_pill_->SetSpaces(pill_spaces, palette_);
   }
   pill_->SetSpaces(std::move(pill_spaces), palette_);
-  pill_->SetVisible(settings_.edge_pill);
+  // Pinned only: in Auto-hide the floating pill stands in at rest.
+  pill_->SetVisible(settings_.edge_pill &&
+                    settings_.behavior == argon::Behavior::kPinned);
   PreferredSizeChanged();
+  SchedulePaint();
 }
 
 bool ArgonSidebarView::InSpace(int index) const {
@@ -1028,6 +1247,9 @@ void ArgonSidebarView::ShowContextMenuForViewImpl(
     views::View* source,
     const gfx::Point& point,
     ui::mojom::MenuSourceType source_type) {
+  // shortcut: no expand-on-hover lock while a menu is open, so the Auto-hide
+  // card may slide away under it; hold one (as system_menu_model_delegate.cc)
+  // if testing shows it does.
   if (const auto it = space_buttons_.find(source); it != space_buttons_.end()) {
     ShowArgonSpaceMenu(source, it->second, point, source_type);
   } else if (const auto row = tab_rows_.find(source); row != tab_rows_.end()) {

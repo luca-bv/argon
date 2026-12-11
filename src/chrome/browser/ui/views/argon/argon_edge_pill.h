@@ -38,6 +38,8 @@ class ArgonEdgePill : public views::View {
 
   void SetSpaces(std::vector<Space> spaces, const ArgonPalette& palette);
   bool expanded() const { return expanded_; }
+  // In a widget of its own (Auto-hide): full-size buttons, not the sidebar's.
+  void set_floating(bool floating) { floating_ = floating; }
 
   // views::View:
   gfx::Size CalculatePreferredSize(
@@ -55,6 +57,7 @@ class ArgonEdgePill : public views::View {
   std::vector<Space> spaces_;
   ArgonPalette palette_;
   bool expanded_ = false;
+  bool floating_ = false;
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_ARGON_ARGON_EDGE_PILL_H_

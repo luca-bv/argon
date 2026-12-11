@@ -9,10 +9,12 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/scoped_observation.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "chrome/browser/ui/views/argon/argon_palette.h"
@@ -24,6 +26,8 @@
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/views/context_menu_controller.h"
 #include "ui/views/view.h"
+#include "ui/views/widget/widget.h"
+#include "ui/views/widget/widget_observer.h"
 
 class ArgonEdgePill;
 class BrowserWindowInterface;
@@ -45,6 +49,7 @@ class LabelButton;
 // space's other tabs.
 class ArgonSidebarView : public views::View,
                          public views::ContextMenuController,
+                         public views::WidgetObserver,
                          public TabStripModelObserver {
   METADATA_HEADER(ArgonSidebarView, views::View)
 
@@ -64,6 +69,15 @@ class ArgonSidebarView : public views::View,
   bool AcceleratorPressed(const ui::Accelerator& accelerator) override;
   void OnThemeChanged() override;
   void OnBoundsChanged(const gfx::Rect& previous_bounds) override;
+  void OnPaint(gfx::Canvas* canvas) override;
+  void AddedToWidget() override;
+  void RemovedFromWidget() override;
+
+  // views::WidgetObserver (the browser window, for the floating pill):
+  void OnWidgetBoundsChanged(views::Widget* widget,
+                             const gfx::Rect& new_bounds) override;
+  void OnWidgetVisibilityChanged(views::Widget* widget, bool visible) override;
+  void OnWidgetDestroying(views::Widget* widget) override;
 
   // views::ContextMenuController (space buttons):
   void ShowContextMenuForViewImpl(
@@ -96,6 +110,15 @@ class ArgonSidebarView : public views::View,
   void Rebuild();
   // The Customize settings changed (Local State).
   void OnSettingsChanged();
+  // Auto-hide at rest: the strip shows ticks, one per tab, and nothing else.
+  bool ShowsTicks() const;
+  // Auto-hide while floated out: the sidebar is the handoff's card.
+  bool IsCard() const;
+  // Collapses or expands the window's strip to match Behavior.
+  void ApplyBehavior();
+  // In Auto-hide at rest the edge pill sits 24px in from the window's edge,
+  // over the page, in a widget of its own (the strip is too narrow for it).
+  void UpdateFloatingPill();
   // Updates every tab row in place (titles, favicons, archive timers).
   void RefreshRows();
 
@@ -141,6 +164,18 @@ class ArgonSidebarView : public views::View,
   raw_ptr<views::View> scroll_ = nullptr;
   raw_ptr<views::View> contents_ = nullptr;
   raw_ptr<ArgonEdgePill> pill_ = nullptr;
+  std::unique_ptr<views::Widget> pill_widget_;
+  raw_ptr<ArgonEdgePill> floating_pill_ = nullptr;
+  base::ScopedObservation<views::Widget, views::WidgetObserver>
+      widget_observation_{this};
+  bool behavior_applied_ = false;
+  // Auto-hide's ticks: the space's kept tabs, then its loose ones.
+  struct Tick {
+    bool active = false;
+    bool first_loose = false;  // An extra gap before it.
+  };
+  std::vector<Tick> ticks_;
+  SkColor ticks_accent_ = SK_ColorBLACK;
   // The navigation row's controls; null when it isn't drawn.
   raw_ptr<views::ImageButton> back_ = nullptr;
   raw_ptr<views::ImageButton> forward_ = nullptr;
