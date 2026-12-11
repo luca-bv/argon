@@ -44,7 +44,7 @@ else uses Argon.
 - Customize started (2026-11-25, the user lifted "wait until tested"), stage 1 first. Decided: layout and
   behaviour settings are global (Local State), colors (tone) are per profile, each defaulting to Auto (Paper or
   Dark, following macOS; confirmed with stage 2).
-- Customize stage 1 written, reviewed by Fable, not built: `argon_prefs.*` (Local State dict `argon.customize` =
+- Customize stage 1 written, reviewed by Fable, built (run 45645472281), not tried: `argon_prefs.*` (Local State dict `argon.customize` =
   the handoff's `{zones, cfg}`, defaults in code; profile string `argon.tone`). Wired: side module order, density,
   close ×, tab icons (Tile/Dot/None), archive after, edge pill on/off, frame gap, corners, tone Paper/Cool (Dark and
   Auto are Chromium's per-profile `kBrowserColorScheme`). Stored only: top zone, side, behavior, switcher, pill side,
