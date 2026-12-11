@@ -4,9 +4,11 @@
 #include "chrome/browser/ui/views/argon/argon_spaces.h"
 
 #include <algorithm>
+#include <iterator>
 #include <map>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -383,10 +385,22 @@ void ArgonSpaces::ArchiveIdleTabs() {
 
 tab_groups::TabGroupId ArgonSpaces::NewSpace(const std::vector<int>& indices,
                                              std::u16string name) {
+  // The first of Customize's six colors no space here uses yet, else in turn.
+  std::vector<tab_groups::TabGroupColorId> used;
+  for (const tab_groups::TabGroupId& id : List()) {
+    used.push_back(
+        model_->group_model()->GetTabGroup(id)->visual_data()->color());
+  }
+  tab_groups::TabGroupColorId color =
+      argon::kOfferedColors[used.size() % std::size(argon::kOfferedColors)];
+  for (const tab_groups::TabGroupColorId offered : argon::kOfferedColors) {
+    if (!std::ranges::contains(used, offered)) {
+      color = offered;
+      break;
+    }
+  }
   const tab_groups::TabGroupId space = model_->AddToNewGroup(indices);
-  const TabGroup* group = model_->group_model()->GetTabGroup(space);
   model_->ChangeTabGroupVisuals(
-      space, tab_groups::TabGroupVisualData(std::move(name),
-                                            group->visual_data()->color()));
+      space, tab_groups::TabGroupVisualData(std::move(name), color));
   return space;
 }

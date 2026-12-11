@@ -19,8 +19,10 @@ const DEFAULT_SIDE = [
 const DEFAULT_CFG = {
   side: 'Left', behavior: 'Pinned', rond: 50, density: 'Regular',
   icon: 'Tile', closeHover: true, switcher: 'Icons', edgePill: true,
-  pillSide: 'Left', archive: '12h', gap: 8, radius: 10, hues: [250, 300, 155],
+  pillSide: 'Left', archive: '12h', gap: 8, radius: 10,
 };
+// The preview's sample spaces take the real spaces' colors by position.
+const SAMPLE_HUES = [250, 300, 155];
 // Upstream's (kVerticalTabsUncollapsedWidth). cfg.width stays unset until
 // chosen, so windows keep their own width.
 const DEFAULT_WIDTH = 240;
@@ -88,6 +90,8 @@ const S = {
   spaces: structuredClone(SPACES),
   zones: {side: [], top: []}, cfg: {...DEFAULT_CFG},
   appearance: {tone: 'paper', scheme: 0, editable: true},
+  // The window's real spaces: [{id, name, hue, current}] (argon_customize_ui.h).
+  real: [],
   // Dragging: what, from where, and the drop point.
   drag: null, dragId: null, dragFrom: null, drop: null,
   // A push that came in mid-drag, applied when it ends.
@@ -184,8 +188,7 @@ function cleanCfg(stored) {
       cfg[k] = DEFAULT_CFG[k];
     }
   }
-  const hues = Array.isArray(cfg.hues) ? cfg.hues : [];
-  cfg.hues = DEFAULT_CFG.hues.map((hue, i) => HUES.includes(hues[i]) ? hues[i] : hue);
+  delete cfg.hues;  // A space's color is its tab group's now (state.spaces).
   delete cfg.tone;  // The handoff keeps it here; Argon's is per profile.
   return cfg;
 }
@@ -247,9 +250,12 @@ function onState(state) {
     scheme: [0, 1, 2].includes(state.scheme) ? state.scheme : 0,
     editable: !!state.appearanceEditable,
   };
+  const real = Array.isArray(state.spaces) ? state.spaces : [];
   const external = !sent.includes(canon(state.customize));
-  const dirty = external || canon(appearance) !== canon(S.appearance);
+  const dirty = external || canon(appearance) !== canon(S.appearance) ||
+      canon(real) !== canon(S.real);
   S.appearance = appearance;
+  S.real = real;
   if (external) {
     sent.length = 0;  // Older saves of ours no longer say what's current.
     if (S.drag) {
@@ -261,6 +267,19 @@ function onState(state) {
   if (dirty && !S.drag) {
     render();
   }
+}
+
+// A sample space's hue: the real space's at that position if it's one of the
+// six, else the sample's own.
+function hueAt(i) {
+  const hue = S.real[i] && S.real[i].hue;
+  return HUES.includes(hue) ? hue : SAMPLE_HUES[i];
+}
+
+// The current real space's hue, which the window's Tinted frame follows.
+function currentHue() {
+  const cur = S.real.find(x => x.current);
+  return cur && HUES.includes(cur.hue) ? cur.hue : SAMPLE_HUES[0];
 }
 
 function changed() {
@@ -289,7 +308,7 @@ function preset(name) {
   S.zones = {side: zone(P[0], seen), top: zone(P[1], seen)};
   // Colors and roundness carry over, as in the handoff.
   S.cfg = cleanCfg({
-    ...DEFAULT_CFG, edgePill: false, hues: S.cfg.hues, rond: S.cfg.rond, ...P[2],
+    ...DEFAULT_CFG, edgePill: false, rond: S.cfg.rond, ...P[2],
   });
 }
 
@@ -531,11 +550,11 @@ function stage() {
   const ed = S.editing;
   const tone = effectiveTone();
   const dark = tone === 'Dark';
-  const tk = tokens(tone, c.hues[S.cur]);
+  const tk = tokens(tone, hueAt(S.cur));
   const sp = space();
   const act = S.active[S.cur];
   const accentOf = hue => `oklch(${dark ? 0.68 : 0.56} 0.13 ${hue})`;
-  const accent = accentOf(c.hues[S.cur]);
+  const accent = accentOf(hueAt(S.cur));
   const D = DENSITY[c.density];
   const limit = {'12h': 12, '24h': 24, '7d': 168}[c.archive];
   const page = [...sp.kept, ...sp.loose].find(t => t.id === act);
@@ -574,7 +593,7 @@ function stage() {
 
   const switcherButton = (x, i, size) => {
     const on = i === S.cur;
-    const a = accentOf(c.hues[i]);
+    const a = accentOf(hueAt(i));
     const sw = c.switcher;
     return h('button', {
       title: `${x.name} · ⌃${i + 1}`, 'aria-label': x.name,
@@ -738,11 +757,11 @@ function stage() {
     style: `left:${pillLeft ? pillNudge : 'auto'};right:${pillLeft ? 'auto' : pillNudge}`,
   },
     h('div', {class: 'pill-rest'}, S.spaces.map((x, i) => h('span', {
-      style: `height:${i === S.cur ? 14 : 4}px;background:${i === S.cur ? accentOf(c.hues[i]) : tk.muted}`,
+      style: `height:${i === S.cur ? 14 : 4}px;background:${i === S.cur ? accentOf(hueAt(i)) : tk.muted}`,
     }))),
     h('nav', {class: 'pill-open', 'aria-label': 'Spaces'}, S.spaces.map((x, i) => h('button', {
       title: `${x.name} · ⌃${i + 1}`, 'aria-label': x.name, onclick: () => pickSpace(i),
-      style: `background:${i === S.cur ? accentOf(c.hues[i]) : 'transparent'};` +
+      style: `background:${i === S.cur ? accentOf(hueAt(i)) : 'transparent'};` +
           `color:${i === S.cur ? '#fff' : tk.dim}`,
     }, icon(x.icon, 16)))));
 
@@ -825,7 +844,7 @@ function inspector() {
   const tones = [
     ['Auto', 'linear-gradient(135deg,#f3f1ed 72%,#1c1b19 72%)', '#1d1c1a'],
     ['Paper', '#f3f1ed', '#1d1c1a'], ['Cool', '#eceff3', '#1d1c1a'],
-    ['Tinted', `oklch(0.93 0.035 ${c.hues[S.cur]})`, '#1d1c1a'],
+    ['Tinted', `oklch(0.93 0.035 ${currentHue()})`, '#1d1c1a'],
     ['Dark', '#1c1b19', '#f1efe9'],
   ];
 
@@ -903,10 +922,10 @@ function inspector() {
       field('Edge pill', seg(c.edgePill ? c.pillSide : 'Off', ['Left', 'Right', 'Off'],
                              o => setCfg(o === 'Off' ? {edgePill: false} : {edgePill: true, pillSide: o}),
                              'pill')),
-      S.spaces.map((x, i) => field(x.name, h('div', {class: 'hues'}, HUES.map(hue => h('button', {
-        class: c.hues[i] === hue ? 'ring' : '', 'aria-label': `${x.name} color`,
-        'data-k': `hue-${i}-${hue}`, style: `background:oklch(0.56 0.13 ${hue})`,
-        onclick: () => setCfg({hues: c.hues.map((v, j) => j === i ? hue : v)}),
+      S.real.map(x => field(x.name, h('div', {class: 'hues'}, HUES.map(hue => h('button', {
+        class: x.hue === hue ? 'ring' : '', 'aria-label': `${x.name} color`,
+        'data-k': `hue-${x.id}-${hue}`, style: `background:oklch(0.56 0.13 ${hue})`,
+        onclick: () => chrome.send('setSpaceColor', [x.id, hue]),
       })))))),
     h('div', {class: 'section'},
       h('div', {class: 'heading'}, h('span', {}, 'Window')),

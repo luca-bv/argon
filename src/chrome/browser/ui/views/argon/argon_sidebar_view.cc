@@ -81,6 +81,7 @@
 #include "ui/views/layout/box_layout_view.h"
 #include "ui/views/layout/fill_layout.h"
 #include "ui/views/view_utils.h"
+#include "ui/views/widget/widget.h"
 
 namespace {
 
@@ -559,6 +560,10 @@ void ArgonSidebarView::TabGroupedStateChanged(
 
 void ArgonSidebarView::OnTabGroupChanged(const TabGroupChange& change) {
   ScheduleRebuild();
+  // Other windows' switchers and the Customize page show its name and color.
+  if (change.type == TabGroupChange::kVisualsChanged) {
+    ArgonWindowSet::Get()->NotifyChanged(browser_);
+  }
 }
 
 void ArgonSidebarView::OnTabGroupFocusChanged(
@@ -590,6 +595,20 @@ void ArgonSidebarView::ScheduleRebuild() {
 // show up in profiles.
 void ArgonSidebarView::Rebuild() {
   rebuild_pending_ = false;
+  // The window takes the current space's color (the Tinted tone and Chromium's
+  // own tint key on it). Upstream sets it when focus changes, not when the
+  // focused group is recolored. Equal colors are a no-op, so the theme change
+  // this causes rebuilds once more and stops.
+  if (const std::optional<tab_groups::TabGroupId> focused =
+          model_->GetFocusedGroup();
+      focused && GetWidget() && GetColorProvider() &&
+      model_->group_model()->ContainsTabGroup(*focused) &&
+      !model_->IsEphemeralTabGroup(*focused)) {
+    const tab_groups::TabGroupColorId color =
+        model_->group_model()->GetTabGroup(*focused)->visual_data()->color();
+    GetWidget()->SetUserColorOverride(
+        GetColorProvider()->GetColor(GetTabGroupDialogColorId(color)));
+  }
   back_ = nullptr;
   forward_ = nullptr;
   address_ = nullptr;

@@ -25,6 +25,7 @@
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_data_source.h"
 #include "content/public/browser/web_ui_message_handler.h"
@@ -76,8 +77,9 @@ void Handle(const std::string& path,
 }
 
 // The page's whole state. tone and scheme are the profile's
-// (prefs::kBrowserColorScheme: 0 system, 1 light, 2 dark).
-base::DictValue State(Profile* profile) {
+// (prefs::kBrowserColorScheme: 0 system, 1 light, 2 dark); spaces are the
+// page's window's.
+base::DictValue State(Profile* profile, content::WebContents* page) {
   const PrefService* local_state = g_browser_process->local_state();
   const PrefService* prefs = profile->GetPrefs();
   return base::DictValue()
@@ -88,7 +90,8 @@ base::DictValue State(Profile* profile) {
       .Set("scheme", prefs->GetInteger(prefs::kBrowserColorScheme))
       // Off the record: appearance is the original profile's, and writes
       // here would vanish with the profile.
-      .Set("appearanceEditable", !profile->IsOffTheRecord());
+      .Set("appearanceEditable", !profile->IsOffTheRecord())
+      .Set("spaces", CustomizeSpaces(page));
 }
 
 class CustomizeHandler : public content::WebUIMessageHandler {
@@ -108,6 +111,9 @@ class CustomizeHandler : public content::WebUIMessageHandler {
     web_ui()->RegisterMessageCallback(
         "setAppearance", base::BindRepeating(&CustomizeHandler::SetAppearance,
                                              base::Unretained(this)));
+    web_ui()->RegisterMessageCallback(
+        "setSpaceColor", base::BindRepeating(&CustomizeHandler::SetSpaceColor,
+                                             base::Unretained(this)));
   }
 
   void OnJavascriptAllowed() override {
@@ -120,18 +126,21 @@ class CustomizeHandler : public content::WebUIMessageHandler {
     profile_registrar_.Init(profile_->GetPrefs());
     profile_registrar_.Add(kTonePref, push);
     profile_registrar_.Add(prefs::kBrowserColorScheme, push);
+    spaces_subscription_ = ObserveCustomizeSpaces(push);
   }
 
   void OnJavascriptDisallowed() override {
     local_state_registrar_.Reset();
     profile_registrar_.Reset();
+    spaces_subscription_ = {};
   }
 
  private:
   // [callback id]
   void GetState(const base::ListValue& args) {
     AllowJavascript();
-    ResolveJavascriptCallback(args[0], State(profile_));
+    ResolveJavascriptCallback(args[0],
+                              State(profile_, web_ui()->GetWebContents()));
   }
 
   // [{zones, cfg}]
@@ -160,13 +169,24 @@ class CustomizeHandler : public content::WebUIMessageHandler {
     prefs->SetInteger(prefs::kBrowserColorScheme, scheme);
   }
 
+  // [space id, hue]
+  void SetSpaceColor(const base::ListValue& args) {
+    if (args.size() != 2 || !args[0].is_string() || !args[1].is_int()) {
+      return;
+    }
+    SetCustomizeSpaceColor(web_ui()->GetWebContents(), args[0].GetString(),
+                           args[1].GetInt());
+  }
+
   void PushState() {
-    FireWebUIListener("argon-state-changed", State(profile_));
+    FireWebUIListener("argon-state-changed",
+                      State(profile_, web_ui()->GetWebContents()));
   }
 
   const raw_ptr<Profile> profile_;
   PrefChangeRegistrar local_state_registrar_;
   PrefChangeRegistrar profile_registrar_;
+  base::CallbackListSubscription spaces_subscription_;
 };
 
 }  // namespace

@@ -73,10 +73,13 @@ std::string_view Str(const base::DictValue& cfg, std::string_view key) {
 }
 
 // The frame color of a light tone, drawn after Argon's own mixer
-// (argon_color_mixer.cc, which draws Paper and Dark).
+// (argon_color_mixer.cc, which draws Paper and Dark). Without a fixed frame
+// it's Tinted: the window's user color is its current space's accent (set
+// from the focused group, see ArgonSidebarView::Rebuild), and the frame is
+// that hue's.
 class ToneMixer final : public ui::ColorProviderKey::InitializerSupplier {
  public:
-  explicit ToneMixer(SkColor frame) : frame_(frame) {}
+  explicit ToneMixer(std::optional<SkColor> frame) : frame_(frame) {}
   ~ToneMixer() override = default;
 
   void AddColorMixers(ui::ColorProvider* provider,
@@ -86,13 +89,23 @@ class ToneMixer final : public ui::ColorProviderKey::InitializerSupplier {
         key.contrast_mode == ui::ColorProviderKey::ContrastMode::kHigh) {
       return;
     }
+    SkColor frame = kSpaceHues[0].frame;  // Paper
+    if (frame_) {
+      frame = *frame_;
+    } else if (key.user_color) {
+      for (const SpaceHue& hue : kSpaceHues) {
+        if (hue.accent == *key.user_color) {
+          frame = hue.frame;
+        }
+      }
+    }
     ui::ColorMixer& mixer = provider->AddMixer();
-    mixer[ui::kColorFrameActive] = {frame_};
-    mixer[ui::kColorFrameInactive] = {frame_};
+    mixer[ui::kColorFrameActive] = {frame};
+    mixer[ui::kColorFrameInactive] = {frame};
   }
 
  private:
-  const SkColor frame_;
+  const std::optional<SkColor> frame_;
 };
 
 }  // namespace
@@ -176,15 +189,17 @@ int PageRadius() {
 
 void ApplyTone(const PrefService& profile_prefs, ui::ColorProviderKey& key) {
   static base::NoDestructor<ToneMixer> cool(SkColorSetRGB(0xec, 0xef, 0xf3));
+  static base::NoDestructor<ToneMixer> tinted(std::nullopt);
   // Web-app windows keep their own controller (BrowserWidget sets it after);
   // a key that already carries a tone gets the current one.
-  if (key.app_controller && key.app_controller.get() != cool.get()) {
+  if (key.app_controller && key.app_controller.get() != cool.get() &&
+      key.app_controller.get() != tinted.get()) {
     return;
   }
-  // ponytail: Tinted is drawn as Paper until spaces get their own hues
-  // (Customize stage 3).
-  key.app_controller =
-      profile_prefs.GetString(kTonePref) == "cool" ? cool.get() : nullptr;
+  const std::string& tone = profile_prefs.GetString(kTonePref);
+  key.app_controller = tone == "cool"     ? cool.get()
+                       : tone == "tinted" ? tinted.get()
+                                          : nullptr;
 }
 
 }  // namespace argon

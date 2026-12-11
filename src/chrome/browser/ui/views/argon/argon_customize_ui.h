@@ -4,9 +4,18 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_ARGON_ARGON_CUSTOMIZE_UI_H_
 #define CHROME_BROWSER_UI_VIEWS_ARGON_ARGON_CUSTOMIZE_UI_H_
 
+#include <string>
+
+#include "base/callback_list.h"
+#include "base/functional/callback_forward.h"
+#include "base/values.h"
 #include "content/public/browser/web_ui_controller.h"
 #include "content/public/browser/webui_config.h"
 #include "content/public/common/url_constants.h"
+
+namespace content {
+class WebContents;
+}  // namespace content
 
 namespace argon {
 
@@ -17,6 +26,20 @@ inline constexpr char kCustomizeHost[] = "customize";
 inline constexpr char kCustomizeURL[] = "chrome://customize/";
 
 class CustomizeUI;
+
+// The spaces the page's window lists (argon_window_set.h), as
+// [{id, name, hue, current}], hue being the handoff's H. Defined in
+// argon_customize_spaces.cc (:impl), which the browser links: this target is a
+// leaf and can't depend on the tab strip.
+base::ListValue CustomizeSpaces(content::WebContents* page);
+// Recolors the space `id` (TabGroupId::ToString()) to the offered color of
+// `hue`; anything else is ignored.
+void SetCustomizeSpaceColor(content::WebContents* page,
+                            const std::string& id,
+                            int hue);
+// Runs `changed` when any window's spaces change.
+base::CallbackListSubscription ObserveCustomizeSpaces(
+    base::RepeatingClosure changed);
 
 class CustomizeUIConfig : public content::DefaultWebUIConfig<CustomizeUI> {
  public:

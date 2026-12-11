@@ -50,12 +50,13 @@ source_set("prefs") {
   ]
   public_deps = [
     "//base",
+    "//components/tab_groups",
+    "//skia",
     "//ui/color:color_provider_key",
   ]
   deps = [
     "//chrome/browser:browser_process",
     "//components/prefs",
-    "//skia",
     "//ui/color",
   ]
 }
@@ -97,6 +98,7 @@ source_set("impl") {
   sources = [
     "argon_arc_import.cc",
     "argon_command_bar.cc",
+    "argon_customize_spaces.cc",
     "argon_edge_pill.cc",
     "argon_edge_pill.h",
     "argon_font.cc",

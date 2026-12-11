@@ -27,6 +27,7 @@
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/argon/argon_pins.h"
+#include "chrome/browser/ui/views/argon/argon_prefs.h"
 #include "chrome/browser/ui/views/argon/argon_toast.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/core/session_id.h"
@@ -210,10 +211,11 @@ class SpaceMenu : public ui::SimpleMenuModel::Delegate {
     }
     model_.AddSeparator(ui::NORMAL_SEPARATOR);
     model_.AddItem(kNewProfileCommand, u"New profile for this space");
-    // The space's accent (its tab group's color).
-    for (const auto& [color, label] : tab_groups::GetTabGroupColorLabelMap()) {
-      colors_model_.AddRadioItem(kFirstColorCommand + static_cast<int>(color),
-                                 label, /*group_id=*/0);
+    // The space's accent (its tab group's color), one of Customize's six.
+    for (const tab_groups::TabGroupColorId color : argon::kOfferedColors) {
+      colors_model_.AddRadioItem(
+          kFirstColorCommand + static_cast<int>(color),
+          tab_groups::GetTabGroupColorLabelMap().at(color), /*group_id=*/0);
     }
     model_.AddSeparator(ui::NORMAL_SEPARATOR);
     model_.AddSubMenu(kColorMenuCommand, u"Color", &colors_model_);

@@ -91,6 +91,13 @@ else uses Argon.
 - Decided 2026-12-10: port to Helium 0.23.1.1 (Chromium 159) next. Customize stage 3: a space's color is its tab
   group's own color (`cfg.hues` dropped), only the handoff's six hues offered, no gradients; Fable's order below;
   no archive-count module until an Archive list exists; the edge pill follows the sidebar's side.
+- Customize stage 3, patch 1 (space colors) written and reviewed by Fable (2026-12-11), not built: a space's color
+  is its group's `TabGroupColorId`, drawn as the handoff's hues (`argon::kSpaceHues` in `argon_prefs.h`; Argon's
+  mixer overrides the nine group color ids). Tinted: the sidebar sets the window's user color override to the focused
+  space's accent on every rebuild, and the tone mixer picks that hue's frame. New spaces take the first unused of the
+  six; the space menu offers only the six. chrome://customize lists the window's real spaces and recolors them
+  (`argon_customize_spaces.cc`, in `:impl`; the page target is a leaf), and drops `cfg.hues`. Known: windows without
+  a sidebar don't push recolors to an open Customize page.
 - Customize stage 3 designed by Fable (2026-12-10). Proposed order, one build each:
   space colors (six hues, Tinted per space), switcher styles and Allo roundness, remaining modules, side Left/Right,
   behavior and Ticks, Top bar. Archive 12 h/24 h/7 d/never is already wired (`Settings::Load().archive_after`).
@@ -260,8 +267,8 @@ Stages, one patch each:
         them. Sidebar width and collapse follow the window on screen. Not done: reopening profiles whose window
         was closed before quitting.
 - [x] 5. Auto-archive: `ArgonSpaces` checks every minute and closes unpinned, inactive, silent tabs unused for 12 h
-      (`kArchiveAfter`, from `WebContents::GetLastActiveTime`); they land in Recently Closed/History. Not yet: the
-      12 h / 24 h / 7 d / never setting, an Archive list.
+      (`kArchiveAfter`, from `WebContents::GetLastActiveTime`); they land in Recently Closed/History. The 12 h / 24 h /
+      7 d / never setting is wired (Customize). Not yet: an Archive list.
 - [x] Arc import that keeps spaces and pinned tabs, in the browser process (command bar "Import from Arc"; reads
       `~/Library/Application Support/Arc/StorableSidebar.json`, format as in Helium's `add-arc-importer.patch`).
       Decided (2026-11-25), copying Arc throughout profiles and spaces: each Arc profile maps to an Argon profile
