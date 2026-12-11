@@ -4,6 +4,7 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_ARGON_ARGON_PREFS_H_
 #define CHROME_BROWSER_UI_VIEWS_ARGON_ARGON_PREFS_H_
 
+#include <array>
 #include <iterator>
 #include <optional>
 #include <vector>
@@ -59,7 +60,7 @@ struct SpaceHue {
   SkColor accent_dark;
   SkColor frame;
 };
-inline constexpr SpaceHue kSpaceHues[] = {
+inline constexpr auto kSpaceHues = std::to_array<SpaceHue>({
     {tab_groups::TabGroupColorId::kGrey, 0, SkColorSetRGB(0x74, 0x74, 0x74),
      SkColorSetRGB(0x98, 0x98, 0x98), SkColorSetRGB(0xf3, 0xf1, 0xed)},
     {tab_groups::TabGroupColorId::kBlue, 250, SkColorSetRGB(0x2d, 0x78, 0xbd),
@@ -78,7 +79,7 @@ inline constexpr SpaceHue kSpaceHues[] = {
      SkColorSetRGB(0x00, 0xaf, 0xb8), SkColorSetRGB(0xce, 0xef, 0xf1)},
     {tab_groups::TabGroupColorId::kOrange, 75, SkColorSetRGB(0xa0, 0x67, 0x00),
      SkColorSetRGB(0xc7, 0x8b, 0x28), SkColorSetRGB(0xf6, 0xe5, 0xcf)},
-};
+});
 static_assert(std::size(kSpaceHues) ==
               static_cast<size_t>(tab_groups::TabGroupColorId::kNumEntries));
 // `id`'s entry; grey for a value from a newer or damaged session.
@@ -87,11 +88,11 @@ inline const SpaceHue& HueOf(tab_groups::TabGroupColorId id) {
   return kSpaceHues[i < std::size(kSpaceHues) ? i : 0];
 }
 // The six Customize and the space menu offer, in the handoff's order.
-inline constexpr tab_groups::TabGroupColorId kOfferedColors[] = {
+inline constexpr auto kOfferedColors = std::to_array<tab_groups::TabGroupColorId>({
     tab_groups::TabGroupColorId::kBlue,  tab_groups::TabGroupColorId::kPurple,
     tab_groups::TabGroupColorId::kGreen, tab_groups::TabGroupColorId::kRed,
     tab_groups::TabGroupColorId::kOrange, tab_groups::TabGroupColorId::kCyan,
-};
+});
 
 void RegisterLocalStatePrefs(PrefRegistrySimple* registry);
 void RegisterProfilePrefs(PrefRegistrySimple* registry);
