@@ -118,6 +118,10 @@ else uses Argon.
 - Build 48700785043 (0.23.1.1, first) failed in siso before compiling: helium-macos's `.gitignore` has an
   unanchored `build/`, so the build branch lost the overlay's `build/config/siso/*.star`. CI now force-adds
   `helium-chromium/chromium` (39324dd). Rebuilding fresh as 48705345354 with stage 3 patches 1–3 (2026-12-11).
+- Build 48705345354 compiled for 2h45m, then stopped on `-Wunsafe-buffer-usage`: indexing the C array
+  `kSpaceHues` in `argon_prefs.h`. Both color tables are `std::array` now (70113cf, issue #18 closed). Resumed as
+  48729582005, which also carries stage 3 patches 4 (side) and 5 (Auto-hide). Index constant tables through
+  `std::array`, never plain C arrays.
 - Customize stage 3, patch 3 (remaining modules) written (2026-12-10), not built: `address` (the site on its own
   row; `nav` then drops it), `clear` ("Clear loose" on its own row; `newTab` then drops its Clear) and `spacer`
   (flex; the list is at least as tall as the sidebar so it can push the switcher down). `archive` stays unparsed
