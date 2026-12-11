@@ -92,6 +92,9 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry);
 void RegisterProfilePrefs(PrefRegistrySimple* registry);
 
 enum class Density { kCompact, kRegular, kRoomy };
+// How the space switcher draws each space.
+enum class Switcher { kIcons, kDots, kNames };
+
 enum class TabIcon { kTile, kDot, kNone };
 
 struct Settings {
@@ -111,6 +114,9 @@ struct Settings {
   // nullopt: never archive.
   std::optional<base::TimeDelta> archive_after = base::Hours(12);
   bool edge_pill = true;
+  Switcher switcher = Switcher::kIcons;
+  // Allo's ROND axis, 0-100 (the font's own default is 50).
+  int rond = 50;
   // The sidebar's width, set on every window when it changes. nullopt: never
   // set here, so windows keep their own (upstream's, saved per window and
   // per profile, and changed by dragging the edge).

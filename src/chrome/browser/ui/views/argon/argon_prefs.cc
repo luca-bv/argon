@@ -170,6 +170,14 @@ Settings Settings::Load() {
     settings.archive_after = std::nullopt;
   }
   settings.edge_pill = cfg->FindBool("edgePill").value_or(settings.edge_pill);
+  const std::string_view switcher = Str(*cfg, "switcher");
+  if (switcher == "Dots") {
+    settings.switcher = Switcher::kDots;
+  } else if (switcher == "Names") {
+    settings.switcher = Switcher::kNames;
+  }
+  settings.rond =
+      std::clamp(cfg->FindInt("rond").value_or(settings.rond), 0, 100);
   if (const std::optional<int> width = cfg->FindInt("width")) {
     settings.width = std::clamp(*width, 180, 320);
   }

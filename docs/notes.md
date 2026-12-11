@@ -47,8 +47,8 @@ else uses Argon.
 - Customize stage 1 written, reviewed by Fable, built (run 45645472281), not tried: `argon_prefs.*` (Local State dict `argon.customize` =
   the handoff's `{zones, cfg}`, defaults in code; profile string `argon.tone`). Wired: side module order, density,
   close ×, tab icons (Tile/Dot/None), archive after, edge pill on/off, frame gap, corners, tone Paper/Cool (Dark and
-  Auto are Chromium's per-profile `kBrowserColorScheme`). Stored only: top zone, side, behavior, switcher, pill side,
-  roundness, Tinted (drawn as Paper). Cool rides on `ColorProviderKey::app_controller` (null for normal windows),
+  Auto are Chromium's per-profile `kBrowserColorScheme`). Stored only: top zone, side, behavior, pill side (switcher,
+  roundness and Tinted landed in stage 3). Cool rides on `ColorProviderKey::app_controller` (null for normal windows),
   set in `ThemeService::GetColorProviderKey`. Hooks: new `argon/core/prefs.patch`, more in `colors.patch` and
   `page-card.patch`. Width stays upstream's (240, `kVerticalTabsUncollapsedWidth`); 224 would only need that pref.
 - Customize stage 2 started (2026-11-25), design with Fable. Decided by the user: the preview is the handoff's
@@ -91,6 +91,12 @@ else uses Argon.
 - Decided 2026-12-10: port to Helium 0.23.1.1 (Chromium 159) next. Customize stage 3: a space's color is its tab
   group's own color (`cfg.hues` dropped), only the handoff's six hues offered, no gradients; Fable's order below;
   no archive-count module until an Archive list exists; the edge pill follows the sidebar's side.
+- Customize stage 3, patch 2 (switcher styles, Allo roundness) written (2026-12-10), not built: the sidebar's
+  switcher draws Icons (first letter), Dots (7 px muted, the current 10 px accent) or Names. `ArgonFont` builds its
+  CTFont with `ROND` (Customize's roundness), `wght` and `opsz` = size (CSS's optical sizing; it was 32 before)
+  set: `gfx::Font::Derive` returns the font as is while size, style and weight match, so the axes reach Skia. Only
+  Argon's own views get it; Chromium's UI font is still the family by name (ROND 50, Display). No `ss01`/`tnum`
+  (HarfBuzz shapes the runs and takes no features from the CTFont).
 - Customize stage 3, patch 1 (space colors) written and reviewed by Fable (2026-12-11), not built: a space's color
   is its group's `TabGroupColorId`, drawn as the handoff's hues (`argon::kSpaceHues` in `argon_prefs.h`; Argon's
   mixer overrides the nine group color ids). Tinted: the sidebar sets the window's user color override to the focused

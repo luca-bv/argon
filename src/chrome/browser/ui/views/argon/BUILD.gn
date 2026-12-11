@@ -101,7 +101,7 @@ source_set("impl") {
     "argon_customize_spaces.cc",
     "argon_edge_pill.cc",
     "argon_edge_pill.h",
-    "argon_font.cc",
+    "argon_font.mm",
     "argon_pins.cc",
     "argon_sidebar_view.cc",
     "argon_space_menu.cc",

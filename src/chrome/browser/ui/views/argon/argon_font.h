@@ -9,9 +9,9 @@
 
 // Argon's typeface, Allo (resources/, SIL Open Font License), bundled in the
 // framework's Resources and registered for this process on first use.
-// ponytail: gfx::FontList can't set OpenType features or variation axes, so
-// the handoff's 'ss01'/'tnum' and ROND 100 aren't applied (ROND stays at the
-// font's default, 50).
+// Roundness (ROND) comes from Customize; optical size follows `size`.
+// shortcut: no 'ss01'/'tnum': HarfBuzz shapes RenderText's runs and takes no
+// features from the CTFont; it'd need a ui/gfx hook.
 gfx::FontList ArgonFont(int size, gfx::Font::Weight weight);
 
 // Makes Allo the default font of Chromium's own UI too (gfx::FontList()), at

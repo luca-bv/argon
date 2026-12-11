@@ -80,6 +80,7 @@
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/box_layout_view.h"
 #include "ui/views/layout/fill_layout.h"
+#include "ui/views/painter.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 
@@ -94,6 +95,9 @@ constexpr int kSectionGap = 14;
 constexpr int kIconTitleGap = 9;
 constexpr int kFaviconSize = 16;
 constexpr int kDotSize = 7;
+// The switcher's Dots style: the current space's dot, and each dot's button.
+constexpr int kCurrentSwitcherDot = 10;
+constexpr int kSwitcherDotWidth = 18;
 constexpr int kCloseSize = 24;
 constexpr int kCloseIconSize = 10;
 constexpr int kTimerTextSize = 11;
@@ -892,12 +896,19 @@ void ArgonSidebarView::AddSpaceButtons(views::BoxLayoutView* row) {
   for (size_t i = 0; i < spaces.size(); ++i) {
     const ArgonWindowSet::Space& space = spaces[i];
     const auto [name, accent] = NameAndAccent(space);
+    const bool is_current = space.browser == browser_ && space.id == current;
     // ponytail: the name's first letter stands in for space icons.
+    std::u16string text = name.substr(0, 1);
+    if (settings_.switcher == argon::Switcher::kNames) {
+      text = name;
+    } else if (settings_.switcher == argon::Switcher::kDots) {
+      text.clear();
+    }
     auto* button = row->AddChildView(MakeTextButton(
         base::BindRepeating(&ArgonSidebarView::SwitchSpace,
                             base::Unretained(this), space),
-        name.substr(0, 1), RowTextSize(settings_.density),
-      RowHeight(settings_.density), palette_));
+        std::move(text), RowTextSize(settings_.density),
+        RowHeight(settings_.density), palette_));
     // "Name · ⌃N", as in the handoff.
     button->SetTooltipText(
         i < 9 ? name + u" \u00b7 \u2303" + base::NumberToString16(i + 1)
@@ -906,8 +917,21 @@ void ArgonSidebarView::AddSpaceButtons(views::BoxLayoutView* row) {
     // Right-click: which profile the space uses (argon_space_menu.h).
     button->set_context_menu_controller(this);
     space_buttons_.emplace(button, space);
+    if (settings_.switcher == argon::Switcher::kDots) {
+      // The handoff's dots: 7px muted, the current one 10px in its accent.
+      const int row_height = RowHeight(settings_.density);
+      const int dot = is_current ? kCurrentSwitcherDot : kDotSize;
+      button->SetPreferredSize(gfx::Size(kSwitcherDotWidth, row_height));
+      button->SetBackground(views::CreateBackgroundFromPainter(
+          views::Painter::CreateSolidRoundRectPainter(
+              // A radius past half the size keeps odd dots round.
+              is_current ? accent : palette_.muted, kSwitcherDotWidth,
+              gfx::Insets::VH((row_height - dot) / 2,
+                              (kSwitcherDotWidth - dot) / 2))));
+      continue;
+    }
     // The current space is filled with its accent, the others drawn in it.
-    if (space.browser == browser_ && space.id == current) {
+    if (is_current) {
       for (const auto state : {views::Button::STATE_NORMAL,
                                views::Button::STATE_HOVERED,
                                views::Button::STATE_PRESSED}) {
