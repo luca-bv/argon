@@ -46,6 +46,8 @@ jobs:
           cd tree
           git checkout -q --orphan "$ref"
           git add -A
+          # helium-macos's .gitignore has "build/", which would drop the overlay's build/config/siso files.
+          [ ! -d helium-chromium/chromium ] || git add -f helium-chromium/chromium
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com \
             commit -qm "Helium $tag + Argon $GITHUB_SHA"
           git push -f "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "HEAD:refs/heads/$ref"
