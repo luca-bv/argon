@@ -91,6 +91,13 @@ else uses Argon.
 - Decided 2026-12-10: port to Helium 0.23.1.1 (Chromium 159) next. Customize stage 3: a space's color is its tab
   group's own color (`cfg.hues` dropped), only the handoff's six hues offered, no gradients; Fable's order below;
   no archive-count module until an Archive list exists; the edge pill follows the sidebar's side.
+- Customize stage 3, patch 5 (Behavior Pinned / Auto-hide / Off, Ticks) designed by Fable (2026-12-11): reuse
+  upstream's collapsed + expand-on-hover strip with a runtime collapsed width (`argon::CollapsedWidth()`), the card
+  dropping to 40 px only when no sidebar is in flow on the left. User's decisions (2026-12-11): ticks in a thin
+  in-flow gutter (~18 px); the revealed panel styled as the handoff's floating card (inset 8, radius 14, shadow); the
+  collapse toggle (button and shortcut) switches Customize's Behavior globally, like Arc's ⌘S; in Auto-hide the edge
+  pill shows, nudged 24 px inward as in the handoff. Decided without asking (handoff): a manually collapsed Pinned
+  sidebar keeps today's look (no 40 px drop); Off ships in a build after Auto-hide.
 - Customize stage 3, patch 4 (sidebar Left/Right) written (2026-12-11) from a Fable design, not built: new
   `argon/ui/sidebar-side.patch`. With Right the tabbed layout runs as if the strip were on the left (the delegate
   swaps the caption-button exclusions) and mirrors BrowserView's direct children; the card's top inset clears the
