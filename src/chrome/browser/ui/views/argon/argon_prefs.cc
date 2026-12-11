@@ -151,6 +151,7 @@ Settings Settings::Load() {
     return settings;
   }
   // Unknown values keep the default.
+  settings.right = Str(*cfg, "side") == "Right";
   const std::string_view density = Str(*cfg, "density");
   if (density == "Compact") {
     settings.density = Density::kCompact;
@@ -197,6 +198,10 @@ int PageGap() {
 
 int PageRadius() {
   return Settings::Load().radius;
+}
+
+bool SidebarOnRight() {
+  return Settings::Load().right;
 }
 
 void ApplyTone(const PrefService& profile_prefs, ui::ColorProviderKey& key) {

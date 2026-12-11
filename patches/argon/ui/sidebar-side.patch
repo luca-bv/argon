@@ -1,0 +1,261 @@
+--- a/chrome/browser/ui/views/frame/BUILD.gn
++++ b/chrome/browser/ui/views/frame/BUILD.gn
+@@ -2927,6 +2927,7 @@
+     "//build:buildflag_header_h",
+     "//chrome/browser/profiles:profile",
+     "//chrome/browser/ui/animation",
++    "//chrome/browser/ui/views/argon:prefs",
+     "//chrome/browser/ui/browser_window",
+     "//chrome/browser/ui/find_bar",
+     "//chrome/browser/ui/tabs",
+--- a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.cc
+@@ -17,6 +17,7 @@
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/tabs/tab_strip_prefs.h"
+ #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
++#include "chrome/browser/ui/views/argon/argon_prefs.h"
+ #include "chrome/browser/ui/views/frame/browser_frame_view.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/frame/browser_widget.h"
+@@ -96,7 +97,14 @@
+ BrowserLayoutParams BrowserViewLayoutDelegateImpl::GetBrowserLayoutParams(
+     bool use_browser_bounds) const {
+   if (auto* const frame = GetFrameView()) {
+-    const auto params = frame->GetBrowserLayoutParams();
++    auto params = frame->GetBrowserLayoutParams();
++    // Argon: with its sidebar on the right, the tabbed layout lays out as if
++    // it were on the left and mirrors the result, so the caption buttons must
++    // look like they're on the far (trailing) side.
++    if (GetTabStripType() == TabStripType::kVertical &&
++        argon::SidebarOnRight()) {
++      std::swap(params.leading_exclusion, params.trailing_exclusion);
++    }
+     if (params.IsEmpty()) {
+       // This can happen sometimes right after a browser is created.
+       return params;
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -231,6 +231,9 @@
+   BrowserLayoutParams revised_params;
+   WindowState window_state;
+   TabStripType tab_strip_type;
++  // Argon: its sidebar is on the right. Everything is laid out as if it were
++  // on the left, then mirrored.
++  bool argon_right = false;
+   HorizontalLayout horizontal_layout;
+   OrganizerPanelAnimation organizer_panel_animation;
+   VerticalTabStripAnimation vertical_tab_strip_animation;
+@@ -1014,7 +1017,15 @@
+   gfx::Rect argon_card_bounds;
+   if (argon_card) {
+     const int gap = argon::PageGap();
+-    params.Inset(gfx::Insets::TLBR(gap, 0, gap, gap));
++    // On the right, the caption buttons (now the trailing exclusion) sit over
++    // the card's top.
++    const int top =
++        layout_data_->argon_right
++            ? std::max(gap, base::ClampCeil(params.trailing_exclusion
++                                                .ContentWithPadding()
++                                                .height()))
++            : gap;
++    params.Inset(gfx::Insets::TLBR(top, 0, gap, gap));
+     unclipped_contents_region.Inset(gfx::Insets::TLBR(0, 0, 0, gap));
+     argon_card_bounds = params.visual_client_area;
+   }
+@@ -1026,7 +1037,7 @@
+     const double top_corner = layout_data_->vertical_tabs_top_corner();
+     const bool top_corner_visible =
+         layout_data_->tab_strip_type == TabStripType::kVertical &&
+-        top_corner > 0.0 && !argon_card;
++        top_corner > 0.0 && !argon_card && !layout_data_->argon_right;
+ 
+     // The top corner is drawn when the tabstrip goes all the way to the top.
+     if (top_corner_visible) {
+@@ -1049,7 +1060,7 @@
+     const double bottom_corner = layout_data_->vertical_tabs_bottom_corner();
+     const bool bottom_corner_visible =
+         layout_data_->tab_strip_type == TabStripType::kVertical &&
+-        bottom_corner > 0.0 && !argon_card;
++        bottom_corner > 0.0 && !argon_card && !layout_data_->argon_right;
+     if (bottom_corner_visible) {
+       auto preferred =
+           views().vertical_tab_strip_bottom_corner->GetPreferredSize();
+@@ -1127,7 +1138,8 @@
+   bool side_panel_is_animating = false;
+   if (horizontal_layout.has_side_panel()) {
+     const SidePanel* const side_panel = views().side_panel;
+-    side_panel_leading = side_panel->IsRightAligned() == base::i18n::IsRTL();
++    side_panel_leading = (side_panel->IsRightAligned() == base::i18n::IsRTL()) !=
++                         layout_data_->argon_right;  // Argon: mirrored.
+ 
+     if (side_panel_reveal_amount < 1.0) {
+       clip_content_for_animation = true;
+@@ -1266,10 +1278,16 @@
+     const int panel_side_inset =
+         base::ClampRound((1.0 - side_panel_reveal_amount) * default_inset);
+ 
+-    const gfx::Insets contents_insets = gfx::Insets::TLBR(
++    gfx::Insets contents_insets = gfx::Insets::TLBR(
+         include_top_inset ? default_inset : 0,
+         include_leading_inset ? default_inset : panel_side_inset, default_inset,
+         include_trailing_inset ? default_inset : panel_side_inset);
++    // Argon: the contents view isn't mirrored inside.
++    if (layout_data_->argon_right) {
++      contents_insets = gfx::Insets::TLBR(
++          contents_insets.top(), contents_insets.right(),
++          contents_insets.bottom(), contents_insets.left());
++    }
+ 
+     views().multi_contents_view->SetSplitViewInsets(contents_insets);
+   }
+@@ -1280,7 +1298,7 @@
+   const bool is_origin_changing =
+       (side_panel_is_animating && !views().side_panel->IsRightAligned()) ||
+       (vertical_tab_strip_animation.is_expanding_or_collapsing() &&
+-       !base::i18n::IsRTL());
++       !base::i18n::IsRTL() && !layout_data_->argon_right);
+   views().multi_contents_view->SetIsAnimatingContent(
+       side_panel_is_animating ||
+           vertical_tab_strip_animation.is_expanding_or_collapsing(),
+@@ -1336,8 +1354,14 @@
+       // Avoid cases where these areas are somehow misaligned (shouldn't happen,
+       // but want to avoid visual artifacts if they are).
+       contents_layout.bounds.Intersect(unclipped_contents_region);
+-      const auto clip_insets =
++      auto clip_insets =
+           unclipped_contents_region.InsetsFrom(contents_layout.bounds);
++      // Argon: the contents view isn't mirrored inside.
++      if (layout_data_->argon_right) {
++        clip_insets = gfx::Insets::TLBR(clip_insets.top(), clip_insets.right(),
++                                        clip_insets.bottom(),
++                                        clip_insets.left());
++      }
+ 
+       // Set the target size of the contents.
+       views().multi_contents_view->SetTargetContentBounds(
+@@ -1449,6 +1473,15 @@
+                     is_scrim_visible);
+   }
+ 
++  // Argon: its sidebar on the right; everything above assumed the left.
++  if (layout_data_->argon_right) {
++    const gfx::Rect& area = browser_params.visual_client_area;
++    for (auto& [child, child_layout] : layout.children) {
++      child_layout.bounds.set_x(area.x() + area.right() -
++                                child_layout.bounds.right());
++    }
++  }
++
+   return layout;
+ }
+ 
+@@ -1595,6 +1628,9 @@
+   layout_data_ = std::make_unique<TransientLayoutData>(params);
+   layout_data_->window_state = delegate().GetBrowserWindowState();
+   layout_data_->tab_strip_type = delegate().GetTabStripType();
++  layout_data_->argon_right =
++      layout_data_->tab_strip_type == TabStripType::kVertical &&
++      argon::SidebarOnRight();
+   layout_data_->organizer_panel_animation = CalculateOrganizerPanelAnimation();
+   layout_data_->horizontal_layout =
+       CalculateHorizontalLayout(layout_data_->revised_params);
+@@ -1642,7 +1678,11 @@
+                                                   1.0f);
+   CustomCornersBackground* vertical_tabs_background = nullptr;
+   if (layout_data_->tab_strip_type == TabStripType::kVertical) {
+-    side_panel_start = views().vertical_tab_strip_region_view->bounds().right();
++    // Argon: on the right, the strip doesn't start the panel's room.
++    if (!layout_data_->argon_right) {
++      side_panel_start =
++          views().vertical_tab_strip_region_view->bounds().right();
++    }
+ 
+     // Vertical tabstrip goes all the way to the top of the window if it is not
+     // collapsed or there are no caption buttons on the leading edge.
+@@ -1712,6 +1752,13 @@
+           vertical_tabs_bottom_corner_size;
+     }
+ 
++    // Argon: on the right, the strip's left and right are swapped.
++    if (layout_data_->argon_right) {
++      std::swap(vertical_tabs_corners[CornerOrientation::kTopLeading],
++                vertical_tabs_corners[CornerOrientation::kTopTrailing]);
++      std::swap(vertical_tabs_corners[CornerOrientation::kBottomLeading],
++                vertical_tabs_corners[CornerOrientation::kBottomTrailing]);
++    }
+     vertical_tabs_background->SetCorners(vertical_tabs_corners);
+ 
+     // Apply shadow for expand-on-hover.
+@@ -1747,6 +1794,9 @@
+     if (animation.expand_on_hover_width > 0.0) {
+       vertical_tabs_outline.bottom = true;
+     }
++    if (layout_data_->argon_right) {  // Argon: as the corners.
++      std::swap(vertical_tabs_outline.leading, vertical_tabs_outline.trailing);
++    }
+     vertical_tabs_background->SetOutline(vertical_tabs_outline);
+ 
+     // Cut the vertical tab strip out of the top container.
+@@ -1979,9 +2029,13 @@
+   if (IsParentedToAndVisible(views().side_panel, views().browser_view)) {
+     const int left_overlap =
+         std::max(0, side_panel_start - views().side_panel->x());
++    // Argon: on the right, the panel ends at the strip.
+     const int right_overlap = std::max(
+         0, views().side_panel->bounds().right() -
+-               layout_data_->revised_params.visual_client_area.right());
++               (layout_data_->argon_right &&
++                        layout_data_->tab_strip_type == TabStripType::kVertical
++                    ? views().vertical_tab_strip_region_view->x()
++                    : layout_data_->revised_params.visual_client_area.right()));
+     if (left_overlap > 0 || right_overlap > 0) {
+       gfx::Rect side_panel_visible_bounds =
+           views().side_panel->GetLocalBounds();
+--- a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
++++ b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
+@@ -36,6 +36,7 @@
+ #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
+ #include "chrome/browser/ui/ui_features.h"
+ #include "chrome/browser/ui/views/animations/tab_strip_animations.h"
++#include "chrome/browser/ui/views/argon/argon_prefs.h"
+ #include "chrome/browser/ui/views/argon/argon_sidebar_view.h"
+ #include "chrome/browser/ui/views/frame/base_tab_strip_region_view.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+@@ -522,9 +523,11 @@
+ 
+   // Manually position the resize area as it overlaps views handled by the flex
+   // layout.
+-  resize_area_->SetBoundsRect(gfx::Rect(bounds().right() - resize_area_width_,
+-                                        0, resize_area_width_,
+-                                        bounds().height()));
++  // Argon: on the inner edge, which is the left with its sidebar on the right
++  // (upstream's bounds().right() only works at x=0).
++  resize_area_->SetBoundsRect(
++      gfx::Rect(argon::SidebarOnRight() ? 0 : width() - resize_area_width_, 0,
++                resize_area_width_, bounds().height()));
+   resize_area_->SetVisible(ShouldShowResizeArea());
+   shadow_frame_->SetBoundsRect(GetLocalBounds());
+ 
+@@ -761,6 +764,10 @@
+ 
+ void VerticalTabStripRegionView::OnResize(int resize_amount,
+                                           bool done_resizing) {
++  // Argon: with its sidebar on the right, dragging left widens it.
++  if (argon::SidebarOnRight()) {
++    resize_amount = -resize_amount;
++  }
+   CHECK(tab_strip_view());
+   tab_strip_view()->SetIsAnimatingSize(!done_resizing);
+   if (!starting_width_on_resize_.has_value()) {
+@@ -1161,7 +1168,9 @@
+   // If the mouse is close to the inside edge, wait longer till the mouse is
+   // more fully inside the tab strip.
+   const int distance_from_inside_edge =
+-      std::abs(current_point.x() - GetContentsBounds().right());
++      std::abs(current_point.x() - (argon::SidebarOnRight()  // Argon
++                                        ? GetContentsBounds().x()
++                                        : GetContentsBounds().right()));
+   if (dt <= kVerticalTabsExpandOnHoverVelocityHeuristicEdgeDelay &&
+       distance_from_inside_edge <=
+           GetLayoutConstant(

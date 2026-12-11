@@ -91,6 +91,12 @@ else uses Argon.
 - Decided 2026-12-10: port to Helium 0.23.1.1 (Chromium 159) next. Customize stage 3: a space's color is its tab
   group's own color (`cfg.hues` dropped), only the handoff's six hues offered, no gradients; Fable's order below;
   no archive-count module until an Archive list exists; the edge pill follows the sidebar's side.
+- Customize stage 3, patch 4 (sidebar Left/Right) written (2026-12-11) from a Fable design, not built: new
+  `argon/ui/sidebar-side.patch`. With Right the tabbed layout runs as if the strip were on the left (the delegate
+  swaps the caption-button exclusions) and mirrors BrowserView's direct children; the card's top inset clears the
+  traffic lights (about 38 px), side panel/corners/outline/split insets swapped, the resize area and drag flipped.
+  The edge pill follows the sidebar (user, 2026-12-10); Customize's pill control is now On/Off. Traffic lights stay
+  top-left; the side panel keeps its own Left/Right pref (both open for the user).
 - Build 48700785043 (0.23.1.1, first) failed in siso before compiling: helium-macos's `.gitignore` has an
   unanchored `build/`, so the build branch lost the overlay's `build/config/siso/*.star`. CI now force-adds
   `helium-chromium/chromium` (39324dd). Rebuilding fresh as 48705345354 with stage 3 patches 1–3 (2026-12-11).

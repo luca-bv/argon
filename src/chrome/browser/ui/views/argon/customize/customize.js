@@ -700,7 +700,8 @@ function stage() {
   const autoUse = c.behavior === 'Auto-hide' && !ed;
   const off = c.behavior === 'Off' && !ed;
   const inFlow = !off && !autoUse;
-  const pillLeft = c.pillSide === 'Left';
+  // The pill follows the sidebar's side (user, 2026-12-10).
+  const pillLeft = c.side !== 'Right';
   const pillOnSide = c.edgePill && pillLeft === left;
   const pillNudge = autoUse && pillLeft === left ? '24px' : '0';
   const sidePad = pillOnSide && inFlow ? '26px' : '10px';
@@ -919,8 +920,8 @@ function inspector() {
     h('div', {class: 'section'},
       h('div', {class: 'heading'}, h('span', {}, 'Spaces')),
       field('Switcher', seg(c.switcher, CHOICES.switcher, o => setCfg({switcher: o}), 'switcher')),
-      field('Edge pill', seg(c.edgePill ? c.pillSide : 'Off', ['Left', 'Right', 'Off'],
-                             o => setCfg(o === 'Off' ? {edgePill: false} : {edgePill: true, pillSide: o}),
+      field('Edge pill', seg(c.edgePill ? 'On' : 'Off', ['On', 'Off'],
+                             o => setCfg({edgePill: o === 'On'}),
                              'pill')),
       S.real.map(x => field(x.name, h('div', {class: 'hues'}, HUES.map(hue => h('button', {
         class: x.hue === hue ? 'ring' : '', 'aria-label': `${x.name} color`,

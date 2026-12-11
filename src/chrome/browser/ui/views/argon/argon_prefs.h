@@ -112,6 +112,9 @@ struct Settings {
   static Settings Load();
 
   std::vector<ArgonModule> side;
+  // The sidebar on the window's right edge (Customize's Side: Right), the
+  // edge pill on its outer edge.
+  bool right = false;
   Density density = Density::kRegular;
   TabIcon icon = TabIcon::kTile;
   // false: loose tabs never show ×.
@@ -134,6 +137,8 @@ struct Settings {
 // Settings::Load().gap / .radius, for the frame's layout.
 int PageGap();
 int PageRadius();
+// Settings::Load().right, for the frame's layout and the sidebar's resize edge.
+bool SidebarOnRight();
 
 // Puts the profile's tone into a window's color key
 // (ThemeService::GetColorProviderKey, argon/ui/colors.patch).

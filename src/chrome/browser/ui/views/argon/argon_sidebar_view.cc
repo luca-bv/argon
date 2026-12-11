@@ -470,16 +470,21 @@ void ArgonSidebarView::OnThemeChanged() {
   ScheduleRebuild();
 }
 
-// The list, with a gutter on the leading side for the edge pill (none while
+// The list, with a gutter on the window's edge for the edge pill (none while
 // collapsed, where the pill sits over the rows' padding, or with the pill off),
 // and the pill vertically centered on the edge.
 void ArgonSidebarView::Layout(PassKey) {
   const int gutter =
       compact_ || !settings_.edge_pill ? 0 : ArgonEdgePill::kRestWidth + 4;
-  scroll_->SetBounds(gutter, 0, std::max(0, width() - gutter), height());
+  // The pill and its gutter are on the window's edge: the left, or the right
+  // with the sidebar on the right.
+  const bool right = settings_.right;
+  scroll_->SetBounds(right ? 0 : gutter, 0, std::max(0, width() - gutter),
+                     height());
   const gfx::Size pill = pill_->GetPreferredSize();
-  pill_->SetBounds(0, (height() - pill.height()) / 2,
-                   std::min(pill.width(), width()), pill.height());
+  const int pill_width = std::min(pill.width(), width());
+  pill_->SetBounds(right ? width() - pill_width : 0,
+                   (height() - pill.height()) / 2, pill_width, pill.height());
 }
 
 gfx::Size ArgonSidebarView::CalculatePreferredSize(

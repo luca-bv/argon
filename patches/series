@@ -25,3 +25,4 @@ argon/ui/command-bar.patch
 argon/ui/no-toolbar.patch
 argon/ui/allo-default-font.patch
 argon/ui/customize-page.patch
+argon/ui/sidebar-side.patch
