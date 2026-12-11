@@ -317,6 +317,28 @@ std::unique_ptr<views::BoxLayoutView> MakeList() {
   return list;
 }
 
+// The sidebar's list: at least as tall as the sidebar, so spacers have room
+// to push what follows to the bottom.
+class Contents : public views::BoxLayoutView {
+ public:
+  void SetMinHeight(int height) {
+    if (height != min_height_) {
+      min_height_ = height;
+      PreferredSizeChanged();
+    }
+  }
+
+  gfx::Size CalculatePreferredSize(
+      const views::SizeBounds& available_size) const override {
+    gfx::Size size = BoxLayoutView::CalculatePreferredSize(available_size);
+    size.set_height(std::max(size.height(), min_height_));
+    return size;
+  }
+
+ private:
+  int min_height_ = 0;
+};
+
 // LabelButton keeps label() protected, and has no other way to set the font.
 class TextButton : public views::LabelButton {
  public:
@@ -359,7 +381,7 @@ ArgonSidebarView::ArgonSidebarView(BrowserWindowInterface* browser)
   scroll->ClipHeightTo(0, std::numeric_limits<int>::max());
 
   auto* contents =
-      scroll->SetContents(std::make_unique<views::BoxLayoutView>());
+      scroll->SetContents(std::make_unique<Contents>());
   contents->SetOrientation(views::BoxLayout::Orientation::kVertical);
   contents->SetBetweenChildSpacing(kSectionGap);
   contents->SetInsideBorderInsets(gfx::Insets::TLBR(6, 0, 18, 0));
@@ -494,6 +516,7 @@ std::pair<std::u16string, SkColor> ArgonSidebarView::NameAndAccent(
 }
 
 void ArgonSidebarView::OnBoundsChanged(const gfx::Rect& previous_bounds) {
+  static_cast<Contents*>(contents_.get())->SetMinHeight(height());
   const bool compact = width() < kCompactWidth;
   if (compact != compact_) {
     compact_ = compact;
@@ -646,8 +669,39 @@ void ArgonSidebarView::Rebuild() {
           break;
         }
         auto row = std::make_unique<views::BoxLayoutView>();
-        AddNavigationRow(row.get());
+        AddNavigationRow(row.get(), !std::ranges::contains(
+                                        settings_.side, ArgonModule::kAddress));
         add(std::move(row));
+        break;
+      }
+      case ArgonModule::kAddress: {
+        if (compact_) {
+          break;
+        }
+        auto row = std::make_unique<views::BoxLayoutView>();
+        AddAddressButton(row.get());
+        add(std::move(row));
+        break;
+      }
+      case ArgonModule::kClear: {
+        if (compact_ || !any_loose) {
+          break;
+        }
+        auto row = std::make_unique<views::BoxLayoutView>();
+        auto* clear = row->AddChildView(MakeTextButton(
+            base::BindRepeating(&ArgonSidebarView::CloseLooseTabs,
+                                base::Unretained(this)),
+            u"Clear loose", RowTextSize(settings_.density),
+            RowHeight(settings_.density), palette_));
+        clear->SetTooltipText(u"Close every loose tab in this space");
+        add(std::move(row));
+        break;
+      }
+      case ArgonModule::kSpacer: {
+        // Not drawn, so a divider before it still waits for content.
+        auto* spacer = contents_->AddChildView(std::make_unique<views::View>());
+        static_cast<views::BoxLayoutView*>(contents_.get())
+            ->SetFlexForView(spacer, 1);
         break;
       }
       case ArgonModule::kSpaceName: {
@@ -706,7 +760,9 @@ void ArgonSidebarView::Rebuild() {
       }
       case ArgonModule::kNewTab: {
         auto row = std::make_unique<views::BoxLayoutView>();
-        AddNewTabRow(row.get(), any_loose);
+        AddNewTabRow(row.get(),
+                     any_loose && !std::ranges::contains(settings_.side,
+                                                         ArgonModule::kClear));
         add(std::move(row));
         break;
       }
@@ -814,7 +870,8 @@ void ArgonSidebarView::AddNewTabRow(views::BoxLayoutView* row,
   clear->SetTooltipText(u"Close every loose tab in this space");
 }
 
-void ArgonSidebarView::AddNavigationRow(views::BoxLayoutView* row) {
+void ArgonSidebarView::AddNavigationRow(views::BoxLayoutView* row,
+                                        bool with_address) {
   row->SetCrossAxisAlignment(views::BoxLayout::CrossAxisAlignment::kCenter);
   row->SetBetweenChildSpacing(2);
   const auto add_button = [&](const gfx::VectorIcon& icon, int command,
@@ -835,6 +892,13 @@ void ArgonSidebarView::AddNavigationRow(views::BoxLayoutView* row) {
   forward_ =
       add_button(vector_icons::kArrowForwardIcon, IDC_FORWARD, u"Forward");
   add_button(vector_icons::kRefreshIcon, IDC_RELOAD, u"Reload");
+  if (with_address) {
+    AddAddressButton(row);
+  }
+}
+
+void ArgonSidebarView::AddAddressButton(views::BoxLayoutView* row) {
+  row->SetCrossAxisAlignment(views::BoxLayout::CrossAxisAlignment::kCenter);
   address_ = row->AddChildView(MakeTextButton(
       base::BindRepeating(&ArgonSidebarView::EditAddress,
                           base::Unretained(this)),
@@ -849,11 +913,16 @@ void ArgonSidebarView::AddNavigationRow(views::BoxLayoutView* row) {
 
 void ArgonSidebarView::UpdateNavigation() {
   content::WebContents* contents = model_->GetActiveWebContents();
-  if (!back_ || !contents) {
+  if (!contents) {
     return;
   }
-  back_->SetEnabled(contents->GetController().CanGoBack());
-  forward_->SetEnabled(contents->GetController().CanGoForward());
+  if (back_) {
+    back_->SetEnabled(contents->GetController().CanGoBack());
+    forward_->SetEnabled(contents->GetController().CanGoForward());
+  }
+  if (!address_) {
+    return;
+  }
   // The site, as Arc shows it: host without "www.", or the whole URL when
   // there's no host.
   const GURL& url = contents->GetVisibleURL();

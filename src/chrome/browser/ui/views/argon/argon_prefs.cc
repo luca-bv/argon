@@ -28,12 +28,15 @@ namespace {
 constexpr auto kModules =
     base::MakeFixedFlatMap<std::string_view, ArgonModule>({
     {"nav", ArgonModule::kNavigation},
+    {"address", ArgonModule::kAddress},
     {"spaceName", ArgonModule::kSpaceName},
     {"divider", ArgonModule::kDivider},
     {"favorites", ArgonModule::kPinned},
     {"pinned", ArgonModule::kSpacePins},
     {"loose", ArgonModule::kLoose},
     {"newTab", ArgonModule::kNewTab},
+    {"clear", ArgonModule::kClear},
+    {"spacer", ArgonModule::kSpacer},
     {"spaces", ArgonModule::kSpaces},
 });
 
@@ -58,6 +61,7 @@ std::vector<ArgonModule> ParseSide(const base::ListValue& list) {
       continue;
     }
     if (it->second != ArgonModule::kDivider &&
+        it->second != ArgonModule::kSpacer &&
         std::ranges::contains(side, it->second)) {
       continue;
     }

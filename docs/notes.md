@@ -91,6 +91,10 @@ else uses Argon.
 - Decided 2026-12-10: port to Helium 0.23.1.1 (Chromium 159) next. Customize stage 3: a space's color is its tab
   group's own color (`cfg.hues` dropped), only the handoff's six hues offered, no gradients; Fable's order below;
   no archive-count module until an Archive list exists; the edge pill follows the sidebar's side.
+- Customize stage 3, patch 3 (remaining modules) written (2026-12-10), not built: `address` (the site on its own
+  row; `nav` then drops it), `clear` ("Clear loose" on its own row; `newTab` then drops its Clear) and `spacer`
+  (flex; the list is at least as tall as the sidebar so it can push the switcher down). `archive` stays unparsed
+  until an Archive list exists (user, 2026-12-10). The Favorites grid stays rows for now.
 - Customize stage 3, patch 2 (switcher styles, Allo roundness) written (2026-12-10), not built: the sidebar's
   switcher draws Icons (first letter), Dots (7 px muted, the current 10 px accent) or Names. `ArgonFont` builds its
   CTFont with `ROND` (Customize's roundness), `wght` and `opsz` = size (CSS's optical sizing; it was 32 before)

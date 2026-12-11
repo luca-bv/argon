@@ -20,13 +20,18 @@ class PrefService;
 // (design_handoff_argon_browser/README.md, "Modules"). Each zone draws its
 // list in order.
 enum class ArgonModule {
-  kNavigation,  // "nav": back, forward, reload and the site (opens ⌘L).
+  kNavigation,  // "nav": back, forward, reload, and the site unless "address"
+                // has a row of its own.
+  kAddress,     // "address": the site (opens ⌘L).
   kSpaceName,   // "spaceName"
   kDivider,  // "divider": skipped when nothing is drawn since the last one.
   kPinned,     // "favorites": global pins (Chromium-pinned tabs).
   kSpacePins,  // "pinned": the space's own pins (argon_pins.h).
   kLoose,      // "loose": temporary tabs.
-  kNewTab,     // "newTab": "+ New", with "Clear" while there are loose tabs.
+  kNewTab,     // "newTab": "+ New", with "Clear" while there are loose tabs
+               // (unless "clear" has a row of its own).
+  kClear,      // "clear": "Clear loose", while there are loose tabs.
+  kSpacer,     // "spacer": pushes what follows down; repeatable.
   kSpaces,     // "spaces": one button per space, and "+" for a new one.
 };
 

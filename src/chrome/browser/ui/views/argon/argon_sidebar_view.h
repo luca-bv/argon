@@ -114,7 +114,8 @@ class ArgonSidebarView : public views::View,
   std::pair<std::u16string, SkColor> NameAndAccent(
       const ArgonWindowSet::Space& space) const;
   void OnWindowSetChanged(BrowserWindowInterface* browser);
-  void AddNavigationRow(views::BoxLayoutView* row);
+  void AddNavigationRow(views::BoxLayoutView* row, bool with_address);
+  void AddAddressButton(views::BoxLayoutView* row);
   // Back/forward state and the address, from the active tab.
   void UpdateNavigation();
   void EditAddress();
