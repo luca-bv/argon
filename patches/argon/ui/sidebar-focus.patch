@@ -1,9 +1,10 @@
 --- a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
 +++ b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
-@@ -534,6 +534,18 @@
+@@ -535,6 +535,21 @@
+   }
  }
  
- views::View* VerticalTabStripRegionView::GetDefaultFocusableChild() {
++views::View* VerticalTabStripRegionView::GetDefaultFocusableChild() {
 +  // Argon: focus starts on the sidebar's active row, not the hidden tab list.
 +  if (content_area_view_) {
 +    for (views::View* child : content_area_view_->children()) {
@@ -15,7 +16,19 @@
 +      }
 +    }
 +  }
++  return BaseTabStripRegionView::GetDefaultFocusableChild();
++}
 +
-   tabs::TabInterface* active_tab = tab_strip_model()->GetActiveTab();
-   if (active_tab) {
-     return GetTabAnchorView(active_tab->GetHandle());
+ gfx::Size VerticalTabStripRegionView::GetMinimumSize() const {
+   auto min_size = BaseTabStripRegionView::GetMinimumSize();
+   min_size.set_width((state_controller_->IsCollapsed() || IsAnimatingSize())
+--- a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h
++++ b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h
+@@ -102,6 +102,7 @@
+   void AddedToWidget() override;
+   void RemovedFromWidget() override;
+   void Layout(PassKey) override;
++  views::View* GetDefaultFocusableChild() override;  // Argon
+   gfx::Size GetMinimumSize() const override;
+   gfx::Size CalculatePreferredSize(
+       const views::SizeBounds& available_size) const override;

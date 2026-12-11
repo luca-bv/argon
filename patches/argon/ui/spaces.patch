@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/ui_features.cc
 +++ b/chrome/browser/ui/ui_features.cc
-@@ -555,9 +555,13 @@
+@@ -599,9 +599,13 @@
  BASE_FEATURE(kAiOverlayDisableNavigationContext,
               base::FEATURE_DISABLED_BY_DEFAULT);
  
@@ -18,10 +18,10 @@
  
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
-@@ -2404,18 +2404,8 @@
-   NotifyTabGroupFocusChanged(old_focused_group);
+@@ -2567,18 +2567,8 @@
+     NotifyTabGroupFocusChanged(old_focused_group);
+   }
  
-   const bool is_ephemeral = IsEphemeralTabGroup(old_focused_group.value());
 -  if (reason == TabGroupFocusExitReason::kTabOutsideGroupActivated) {
 -    if (ToastController* const toast_controller =
 -            ToastController::From(delegate_->GetBrowserWindowInterface())) {
@@ -37,5 +37,5 @@
 +  // Argon: no "focus exited" toast; ArgonSpaces switches to the activated
 +  // tab's space instead (chrome/browser/ui/views/argon/argon_spaces.h).
  
-   if (!closing_all_ && is_ephemeral) {
-     if (const gfx::Range tabs =
+   MaybeDissolveEphemeralGroup(old_focused_group);
+ }

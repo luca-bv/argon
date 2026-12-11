@@ -76,7 +76,19 @@ else uses Argon.
   158.0.8127.107) every Argon patch applies; on 0.23.1.1 (Chromium 159.0.8154.58) five need porting: `sidebar-focus`,
   `colors`, `spaces`, `helium-noise-page-info`, `remove-google-promotional-resources`. The schedule takes the latest
   release, so it will try 0.23.1.1 and fail at the patch step until they're ported.
-- Customize stage 3 designed by Fable (2026-12-10), waiting on the user's decisions. Proposed order, one build each:
+- Ported to Helium 0.23.1.1 (Chromium 159.0.8154.58), 2026-12-11: every Argon patch applies on the replayed
+  post-Helium tree. `sidebar-focus` now overrides `GetDefaultFocusableChild` in `VerticalTabStripRegionView` (159
+  moved it to `BaseTabStripRegionView`); `colors` registers the tone pref after both of `ThemeService::Init`'s
+  `kCacheThemePrefs` branches; `spaces` follows the toast block inside `ExitFocusMode`; three restored Helium
+  patches are Helium 0.23's own copies (noise's grdp block still anchored before the enterprise strings). Fable
+  read `src/` against the 159 headers: no compile problem found. Not compiled yet. Open: Helium 0.23 gates the
+  Widevine download on consent (`helium/core/drm-consent`), and the only prompt that grants it is in the dropped
+  `helium/ui/drm-permission-prompt`, so DRM sites likely won't play. `kTabGroupColorRefresh` (on in 159) shifts
+  the space accent colors. `dev/fetch-chromium.sh` now reads GitHub's mirror at 159.
+- Decided 2026-12-10: port to Helium 0.23.1.1 (Chromium 159) next. Customize stage 3: a space's color is its tab
+  group's own color (`cfg.hues` dropped), only the handoff's six hues offered, no gradients; Fable's order below;
+  no archive-count module until an Archive list exists; the edge pill follows the sidebar's side.
+- Customize stage 3 designed by Fable (2026-12-10). Proposed order, one build each:
   space colors (six hues, Tinted per space), switcher styles and Allo roundness, remaining modules, side Left/Right,
   behavior and Ticks, Top bar. Archive 12 h/24 h/7 d/never is already wired (`Settings::Load().archive_after`).
 - Still to do alongside: go through what the user sees in the installed build and fix it. Proposed, not yet

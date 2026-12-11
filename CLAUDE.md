@@ -1,6 +1,6 @@
 # Argon
 
-An Arc-style browser for macOS, built as patches on Helium (ungoogled-chromium, Chromium 158). The UI target is
+An Arc-style browser for macOS, built as patches on Helium (ungoogled-chromium, Chromium 159). The UI target is
 `design_handoff_argon_browser/`.
 
 **Start with `docs/notes.md`, section "Where things stand"**: it holds the plan, what's built, what's been tested,
@@ -40,10 +40,10 @@ a server error (529); resume it with SendMessage.
 
 CI only. Nothing is built locally.
 
-- Start one with `gh workflow run build.yml -R luca-bv/argon -f tag=0.22.2.1`. It resumes from the last run, so an
+- Start one with `gh workflow run build.yml -R luca-bv/argon -f tag=0.23.1.1`. It resumes from the last run, so an
   Argon-only change takes about 35–50 min.
 - Start a build only after the previous run finishes, so it resumes from that run.
-- The dmg goes to the draft release `argon-0.22.2.1`.
+- The dmg goes to the draft release `argon-0.23.1.1`.
 - **Before every build, have Fable review the change.** Spawn an Agent with `model: "fable"` and give it the diff,
   the post-Helium copies, and what to check: compile, GN, runtime, and fit with Helium's code. The user asked
   for this; each CI round shows only the first compile error, so reading first saves rounds.
@@ -54,7 +54,7 @@ CI only. Nothing is built locally.
   directory is kept so the rerun resumes.
   1. Read the errors with `gh run view <id> --log-failed | grep 'error:'`. The build stops at the first failing
      file, so there's usually one.
-  2. Check the 158 API with `dev/fetch-chromium.sh`, fix it, commit with the cause, and push.
+  2. Check the 159 API with `dev/fetch-chromium.sh`, fix it, commit with the cause, and push.
   3. Close the issue, naming the cause and the commit.
   4. Rerun. Only the changed files recompile.
 

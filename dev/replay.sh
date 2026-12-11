@@ -3,7 +3,7 @@
 # Applies the assembled series (Helium's, then Argon's) the way Helium's patches.py does, to a partial copy of
 # Chromium's source, and keeps going past failures. Use it to check that patches apply, and to get the
 # post-Helium copy of an upstream file to write an Argon hook patch against (Helium patches many of them).
-#   ci/assemble.sh 0.22.2.1 /tmp/tree                      # the assembled tree
+#   ci/assemble.sh 0.23.1.1 /tmp/tree                      # the assembled tree
 #   grep -h '^+++ b/' /tmp/tree/helium-chromium/patches/**/*.patch /tmp/tree/patches/**/*.patch \
 #     | sed 's|^+++ b/||' | sort -u | xargs dev/fetch-chromium.sh /tmp/pristine
 #   dev/replay.sh /tmp/tree /tmp/pristine /tmp/work         # /tmp/work/<path> is the post-Helium file
