@@ -91,6 +91,9 @@ else uses Argon.
 - Decided 2026-12-10: port to Helium 0.23.1.1 (Chromium 159) next. Customize stage 3: a space's color is its tab
   group's own color (`cfg.hues` dropped), only the handoff's six hues offered, no gradients; Fable's order below;
   no archive-count module until an Archive list exists; the edge pill follows the sidebar's side.
+- Build 48700785043 (0.23.1.1, first) failed in siso before compiling: helium-macos's `.gitignore` has an
+  unanchored `build/`, so the build branch lost the overlay's `build/config/siso/*.star`. CI now force-adds
+  `helium-chromium/chromium` (39324dd). Rebuilding fresh as 48705345354 with stage 3 patches 1–3 (2026-12-11).
 - Customize stage 3, patch 3 (remaining modules) written (2026-12-10), not built: `address` (the site on its own
   row; `nav` then drops it), `clear` ("Clear loose" on its own row; `newTab` then drops its Clear) and `spacer`
   (flex; the list is at least as tall as the sidebar so it can push the switcher down). `archive` stays unparsed
