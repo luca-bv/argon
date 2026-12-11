@@ -49,9 +49,12 @@
 namespace {
 
 // Helium's per-profile prefs (components/helium_services/pref_names.h), by key
-// to avoid a dependency on Helium's component for two strings.
+// to avoid a dependency on Helium's component for a few strings.
 constexpr char kHeliumDidOnboarding[] = "helium.completed_onboarding";
 constexpr char kHeliumServicesConsented[] = "helium.services.user_consented";
+// The services terms version accepted: Widevine and other component downloads
+// need it current.
+constexpr char kHeliumSchemaVersion[] = "helium.services.schema_version";
 
 constexpr int kNewProfileCommand = 0;
 constexpr int kColorMenuCommand = 1;
@@ -292,6 +295,8 @@ class SpaceMenu : public ui::SimpleMenuModel::Delegate {
     // given in this one.
     const bool consented =
         from->GetProfile()->GetPrefs()->GetBoolean(kHeliumServicesConsented);
+    const int schema =
+        from->GetProfile()->GetPrefs()->GetInteger(kHeliumSchemaVersion);
     ProfileAttributesStorage& storage =
         g_browser_process->profile_manager()->GetProfileAttributesStorage();
     ProfileManager::CreateMultiProfileAsync(
@@ -299,16 +304,17 @@ class SpaceMenu : public ui::SimpleMenuModel::Delegate {
         /*is_hidden=*/false,
         base::BindOnce(
             [](SessionID from_id, tab_groups::TabGroupId space, bool consented,
-               Profile* profile) {
+               int schema, Profile* profile) {
               if (!profile) {
                 return;
               }
               profile->GetPrefs()->SetBoolean(kHeliumDidOnboarding, true);
               profile->GetPrefs()->SetBoolean(kHeliumServicesConsented,
                                               consented);
+              profile->GetPrefs()->SetInteger(kHeliumSchemaVersion, schema);
               MoveSpace(from_id, space, profile->GetPath());
             },
-            from_id_, space_, consented));
+            from_id_, space_, consented, schema));
   }
 
   const SessionID from_id_;

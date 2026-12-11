@@ -52,6 +52,7 @@ namespace {
 // Helium's per-profile prefs, as in argon_space_menu.cc.
 constexpr char kHeliumDidOnboarding[] = "helium.completed_onboarding";
 constexpr char kHeliumServicesConsented[] = "helium.services.user_consented";
+constexpr char kHeliumSchemaVersion[] = "helium.services.schema_version";
 
 struct ArcTab {
   GURL url;
@@ -448,6 +449,8 @@ void Apply(SessionID browser_id, ArcData data) {
       g_browser_process->profile_manager()->GetProfileAttributesStorage();
   const bool consented =
       browser->GetProfile()->GetPrefs()->GetBoolean(kHeliumServicesConsented);
+  const int schema =
+      browser->GetProfile()->GetPrefs()->GetInteger(kHeliumSchemaVersion);
   int imported = 0;
   int other_profiles = 0;
   for (auto& [dir, profile] : data) {
@@ -475,16 +478,17 @@ void Apply(SessionID browser_id, ArcData data) {
         /*is_hidden=*/false,
         base::BindOnce(
             [](SessionID importing, ArcProfile profile, bool consented,
-               Profile* created) {
+               int schema, Profile* created) {
               if (!created) {
                 return;
               }
               created->GetPrefs()->SetBoolean(kHeliumDidOnboarding, true);
               created->GetPrefs()->SetBoolean(kHeliumServicesConsented,
                                               consented);
+              created->GetPrefs()->SetInteger(kHeliumSchemaVersion, schema);
               AddToProfile(importing, std::move(profile), created->GetPath());
             },
-            browser_id, std::move(profile), consented));
+            browser_id, std::move(profile), consented, schema));
   }
   // One toast, here; other profiles' spaces arrive in their own windows.
   std::u16string text = u"Imported " + base::NumberToString16(imported) +

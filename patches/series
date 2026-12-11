@@ -13,6 +13,7 @@ argon/helium/remove-dead-profile-actions.patch
 argon/helium/licenses-in-credits.patch
 argon/helium/ublock-show-in-settings.patch
 argon/helium/helium-noise-page-info.patch
+argon/helium/drm-permission-prompt.patch
 argon/ui/sidebar.patch
 argon/ui/sidebar-focus.patch
 argon/ui/tab-strip-defaults.patch

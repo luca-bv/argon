@@ -83,7 +83,10 @@ else uses Argon.
   patches are Helium 0.23's own copies (noise's grdp block still anchored before the enterprise strings). Fable
   read `src/` against the 159 headers: no compile problem found. Not compiled yet. Open: Helium 0.23 gates the
   Widevine download on consent (`helium/core/drm-consent`), and the only prompt that grants it is in the dropped
-  `helium/ui/drm-permission-prompt`, so DRM sites likely won't play. `kTabGroupColorRefresh` (on in 159) shifts
+  `helium/ui/drm-permission-prompt`. Restored (user's call, 2026-12-11) as `argon/helium/drm-permission-prompt`,
+  Helium 0.23.1.1's copy, self-contained; not `drm-page-info` (Settings' protected content page covers per-site
+  control). Profiles Argon creates (space menu, Arc import) now also copy `helium.services.schema_version`, which
+  component downloads need; not copied: `disable_schema_alerts` (matters only after Helium's next terms bump). `kTabGroupColorRefresh` (on in 159) shifts
   the space accent colors. `dev/fetch-chromium.sh` now reads GitHub's mirror at 159.
 - Decided 2026-12-10: port to Helium 0.23.1.1 (Chromium 159) next. Customize stage 3: a space's color is its tab
   group's own color (`cfg.hues` dropped), only the handoff's six hues offered, no gradients; Fable's order below;
