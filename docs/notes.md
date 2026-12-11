@@ -96,7 +96,8 @@ else uses Argon.
   swaps the caption-button exclusions) and mirrors BrowserView's direct children; the card's top inset clears the
   traffic lights (about 38 px), side panel/corners/outline/split insets swapped, the resize area and drag flipped.
   The edge pill follows the sidebar (user, 2026-12-10); Customize's pill control is now On/Off. Traffic lights stay
-  top-left; the side panel keeps its own Left/Right pref (both open for the user).
+  top-left as in the handoff (the card starts 40 px down when no sidebar is on the left; user, 2026-12-11: "integrated
+  into the design"). The side panel keeps its own Left/Right pref (open for the user).
 - Build 48700785043 (0.23.1.1, first) failed in siso before compiling: helium-macos's `.gitignore` has an
   unanchored `build/`, so the build branch lost the overlay's `build/config/siso/*.star`. CI now force-adds
   `helium-chromium/chromium` (39324dd). Rebuilding fresh as 48705345354 with stage 3 patches 1–3 (2026-12-11).

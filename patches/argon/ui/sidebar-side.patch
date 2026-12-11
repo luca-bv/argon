@@ -46,24 +46,26 @@
    HorizontalLayout horizontal_layout;
    OrganizerPanelAnimation organizer_panel_animation;
    VerticalTabStripAnimation vertical_tab_strip_animation;
-@@ -1014,7 +1017,15 @@
+@@ -1014,7 +1017,17 @@
    gfx::Rect argon_card_bounds;
    if (argon_card) {
      const int gap = argon::PageGap();
 -    params.Inset(gfx::Insets::TLBR(gap, 0, gap, gap));
-+    // On the right, the caption buttons (now the trailing exclusion) sit over
-+    // the card's top.
++    // On the right, the traffic lights (now the trailing exclusion) stay
++    // top-left over the frame, and the card starts below them: 40px in the
++    // handoff (`Argon Customize.dc.html`, leftFree).
 +    const int top =
 +        layout_data_->argon_right
-+            ? std::max(gap, base::ClampCeil(params.trailing_exclusion
-+                                                .ContentWithPadding()
-+                                                .height()))
++            ? std::max({gap, 40,
++                        base::ClampCeil(params.trailing_exclusion
++                                            .ContentWithPadding()
++                                            .height())})
 +            : gap;
 +    params.Inset(gfx::Insets::TLBR(top, 0, gap, gap));
      unclipped_contents_region.Inset(gfx::Insets::TLBR(0, 0, 0, gap));
      argon_card_bounds = params.visual_client_area;
    }
-@@ -1026,7 +1037,7 @@
+@@ -1026,7 +1039,7 @@
      const double top_corner = layout_data_->vertical_tabs_top_corner();
      const bool top_corner_visible =
          layout_data_->tab_strip_type == TabStripType::kVertical &&
@@ -72,7 +74,7 @@
  
      // The top corner is drawn when the tabstrip goes all the way to the top.
      if (top_corner_visible) {
-@@ -1049,7 +1060,7 @@
+@@ -1049,7 +1062,7 @@
      const double bottom_corner = layout_data_->vertical_tabs_bottom_corner();
      const bool bottom_corner_visible =
          layout_data_->tab_strip_type == TabStripType::kVertical &&
@@ -81,7 +83,7 @@
      if (bottom_corner_visible) {
        auto preferred =
            views().vertical_tab_strip_bottom_corner->GetPreferredSize();
-@@ -1127,7 +1138,8 @@
+@@ -1127,7 +1140,8 @@
    bool side_panel_is_animating = false;
    if (horizontal_layout.has_side_panel()) {
      const SidePanel* const side_panel = views().side_panel;
@@ -91,7 +93,7 @@
  
      if (side_panel_reveal_amount < 1.0) {
        clip_content_for_animation = true;
-@@ -1266,10 +1278,16 @@
+@@ -1266,10 +1280,16 @@
      const int panel_side_inset =
          base::ClampRound((1.0 - side_panel_reveal_amount) * default_inset);
  
@@ -109,7 +111,7 @@
  
      views().multi_contents_view->SetSplitViewInsets(contents_insets);
    }
-@@ -1280,7 +1298,7 @@
+@@ -1280,7 +1300,7 @@
    const bool is_origin_changing =
        (side_panel_is_animating && !views().side_panel->IsRightAligned()) ||
        (vertical_tab_strip_animation.is_expanding_or_collapsing() &&
@@ -118,7 +120,7 @@
    views().multi_contents_view->SetIsAnimatingContent(
        side_panel_is_animating ||
            vertical_tab_strip_animation.is_expanding_or_collapsing(),
-@@ -1336,8 +1354,14 @@
+@@ -1336,8 +1356,14 @@
        // Avoid cases where these areas are somehow misaligned (shouldn't happen,
        // but want to avoid visual artifacts if they are).
        contents_layout.bounds.Intersect(unclipped_contents_region);
@@ -134,10 +136,12 @@
  
        // Set the target size of the contents.
        views().multi_contents_view->SetTargetContentBounds(
-@@ -1449,6 +1473,15 @@
+@@ -1447,6 +1473,15 @@
+     }
+     layout.AddChild(views().side_panel_content_transition_scrim, scrim_bounds,
                      is_scrim_visible);
-   }
- 
++  }
++
 +  // Argon: its sidebar on the right; everything above assumed the left.
 +  if (layout_data_->argon_right) {
 +    const gfx::Rect& area = browser_params.visual_client_area;
@@ -145,12 +149,10 @@
 +      child_layout.bounds.set_x(area.x() + area.right() -
 +                                child_layout.bounds.right());
 +    }
-+  }
-+
-   return layout;
- }
+   }
  
-@@ -1595,6 +1628,9 @@
+   return layout;
+@@ -1595,6 +1630,9 @@
    layout_data_ = std::make_unique<TransientLayoutData>(params);
    layout_data_->window_state = delegate().GetBrowserWindowState();
    layout_data_->tab_strip_type = delegate().GetTabStripType();
@@ -160,7 +162,7 @@
    layout_data_->organizer_panel_animation = CalculateOrganizerPanelAnimation();
    layout_data_->horizontal_layout =
        CalculateHorizontalLayout(layout_data_->revised_params);
-@@ -1642,7 +1678,11 @@
+@@ -1642,7 +1680,11 @@
                                                    1.0f);
    CustomCornersBackground* vertical_tabs_background = nullptr;
    if (layout_data_->tab_strip_type == TabStripType::kVertical) {
@@ -173,7 +175,7 @@
  
      // Vertical tabstrip goes all the way to the top of the window if it is not
      // collapsed or there are no caption buttons on the leading edge.
-@@ -1712,6 +1752,13 @@
+@@ -1712,6 +1754,13 @@
            vertical_tabs_bottom_corner_size;
      }
  
@@ -187,7 +189,7 @@
      vertical_tabs_background->SetCorners(vertical_tabs_corners);
  
      // Apply shadow for expand-on-hover.
-@@ -1747,6 +1794,9 @@
+@@ -1747,6 +1796,9 @@
      if (animation.expand_on_hover_width > 0.0) {
        vertical_tabs_outline.bottom = true;
      }
@@ -197,7 +199,7 @@
      vertical_tabs_background->SetOutline(vertical_tabs_outline);
  
      // Cut the vertical tab strip out of the top container.
-@@ -1979,9 +2029,13 @@
+@@ -1979,9 +2031,13 @@
    if (IsParentedToAndVisible(views().side_panel, views().browser_view)) {
      const int left_overlap =
          std::max(0, side_panel_start - views().side_panel->x());
